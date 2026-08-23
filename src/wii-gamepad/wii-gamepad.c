@@ -3,7 +3,7 @@
  *-------------------------------------------------------------------------------------------------------------------------------------------
  * MIT License
  *
- * Copyright (c) 2021 Frank Meyer - frank(at)fli4l.de
+ * Copyright (c) 2026 Frank Meyer - frank(at)fli4l.de
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -48,44 +48,44 @@
  *
  *  Byte |   Bit7       Bit6       Bit5       Bit4       Bit3       Bit2       Bit1       Bit0
  *  -----+----------+----------+----------+----------+----------+----------+----------+----------+
- *  0 	 | RX<4:3> 	           | LX<5:0>                                                         |
- *  1 	 | RX<2:1> 	           | LY<5:0>                                                         |
- *  2 	 | RX<0>    | LT<4:3> 	          | RY<4:0>                                              |
- *  3 	 | LT<2:0> 	                      | RT<4:0>                                              |
- *  4 	 | BDR 	    | BDD 	   | BLT 	  | B– 	     | BH 	    | B+ 	    | BRT 	  | 1        |
- *  5 	 | BZL 	    | BB 	   | BY 	  | BA 	     | BX 	    | BZR 	    | BDL 	  | BDU      |
+ *  0    | RX<4:3>                 | LX<5:0>                                                         |
+ *  1    | RX<2:1>                 | LY<5:0>                                                         |
+ *  2    | RX<0>    | LT<4:3>             | RY<4:0>                                              |
+ *  3    | LT<2:0>                            | RT<4:0>                                              |
+ *  4    | BDR      | BDD          | BLT          | B–       | BH           | B+            | BRT         | 1        |
+ *  5    | BZL      | BB           | BY           | BA       | BX           | BZR           | BDL         | BDU      |
  *  -----+----------+----------+----------+----------+----------+----------+----------+----------+
  *
  * Wii Nunchuk data:
  *
  *  Byte |   Bit7       Bit6       Bit5       Bit4       Bit3       Bit2       Bit1       Bit0
  *  -----+----------+----------+----------+----------+----------+----------+----------+----------+
- *  0 	 | LX<7:0> 	                                                                             |
- *  1 	 | LY<7:0>                                                                               |
- *  2 	 | Accelerometer X-Axis Ax [9:2]                                                         |
- *  3 	 | Accelerometer Y-Axis Ay [9:2]                                                         |
- *  4 	 | Accelerometer Z-Axis Az [9:2]                                                         |
- *  5 	 | Az [1:0]	           | Ay [1:0] 	         | Ax [1:0] 	       | BC 	  | BZ       |
+ *  0    | LX<7:0>                                                                                   |
+ *  1    | LY<7:0>                                                                               |
+ *  2    | Accelerometer X-Axis Ax [9:2]                                                         |
+ *  3    | Accelerometer Y-Axis Ay [9:2]                                                         |
+ *  4    | Accelerometer Z-Axis Az [9:2]                                                         |
+ *  5    | Az [1:0]                | Ay [1:0]            | Ax [1:0]            | BC       | BZ       |
  *  -----+----------+----------+----------+----------+----------+----------+----------+----------+
  *
  * Wii Nunchuk Calibration data (16 bytes) beginning at 0x20:
  *
- *  0	0G value of X-axis [9:2]
- *  1	0G value of Y-axis [9:2]
- *  2	0G value of Z-axis [9:2]
- *  3	LSB of Zero value of X,Y,Z axes
- *  4	1G value of X-axis [9:2]
- *  5	1G value of Y-axis [9:2]
- *  6	1G value of Z-axis [9:2]
- *  7	LSB of 1G value of X,Y,Z axes
- *  8	Joystick X-axis maximum
- *  9	Joystick X-axis minimum
- * 10	Joystick X-axis center
- * 11	Joystick Y-axis maximum
- * 12	Joystick Y-axis minimum
- * 13	Joystick Y-axis center
- * 14	Checksum
- * 15	Checksum
+ *  0   0G value of X-axis [9:2]
+ *  1   0G value of Y-axis [9:2]
+ *  2   0G value of Z-axis [9:2]
+ *  3   LSB of Zero value of X,Y,Z axes
+ *  4   1G value of X-axis [9:2]
+ *  5   1G value of Y-axis [9:2]
+ *  6   1G value of Z-axis [9:2]
+ *  7   LSB of 1G value of X,Y,Z axes
+ *  8   Joystick X-axis maximum
+ *  9   Joystick X-axis minimum
+ * 10   Joystick X-axis center
+ * 11   Joystick Y-axis maximum
+ * 12   Joystick Y-axis minimum
+ * 13   Joystick Y-axis center
+ * 14   Checksum
+ * 15   Checksum
  *
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */

@@ -10,7 +10,7 @@
  *-------------------------------------------------------------------------------------------------------------------------------------------
  * MIT License
  *
- * Copyright (c) 2019-2021 Frank Meyer - frank(at)fli4l.de
+ * Copyright (c) 2019-2026 Frank Meyer - frank(at)fli4l.de
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -350,16 +350,16 @@ static uint8_t          z80_regs2[N_REGS];                                  // s
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static uint8_t          interrupt_mode = 0;                                 // current interrupt mode
-static uint8_t          reg_I;                                              // interrupt register
-static uint8_t          reg_R;                                              // refresh register
-static uint16_t         reg_SP;                                             // stack pointer
+static uint8_t          reg_interrupt;                                      // interrupt register
+static uint8_t          reg_refresh;                                        // refresh register
+static uint16_t         reg_stackpointer;                                   // stack pointer
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
  * INC_REG_R () - increment refresh register R on every M1 (opcode fetch) cycle.
  * Only the lower 7 bits are affected by the automatic hardware increment, bit 7 is preserved.
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
-#define INC_REG_R()     do { reg_R = (reg_R & 0x80) | ((reg_R + 1) & 0x7F); } while (0)
+#define INC_REG_R()     do { reg_refresh = (reg_refresh & 0x80) | ((reg_refresh + 1) & 0x7F); } while (0)
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
  * Z80 register names - used by disassembler in debug mode
@@ -843,10 +843,10 @@ set_flags32_c_z_s (uint32_t result32)
 static INLINE void
 push16 (uint16_t value)
 {
-    reg_SP--;
-    zx_ram_set_8 (reg_SP, UINT8_T (value >> 8));
-    reg_SP--;
-    zx_ram_set_8 (reg_SP, UINT8_T (value & 0xFF));
+    reg_stackpointer--;
+    zx_ram_set_8 (reg_stackpointer, UINT8_T (value >> 8));
+    reg_stackpointer--;
+    zx_ram_set_8 (reg_stackpointer, UINT8_T (value & 0xFF));
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
@@ -858,10 +858,10 @@ pop16 (void)
 {
     uint16_t value;
 
-    value = zx_ram_get_8 (reg_SP);
-    reg_SP++;
-    value |= zx_ram_get_8 (reg_SP) << 8;
-    reg_SP++;
+    value = zx_ram_get_8 (reg_stackpointer);
+    reg_stackpointer++;
+    value |= zx_ram_get_8 (reg_stackpointer) << 8;
+    reg_stackpointer++;
     return value;
 }
 
@@ -1055,9 +1055,9 @@ cmd_adc_hl_sp (void)
     uint32_t    result32;
 
     ADD_CLOCKCYCLES(15);
-    result32 = UINT32_T (reg_HL + reg_SP + (ISSET_FLAG_C()));
-    set_flag_h_add32 (reg_HL, reg_SP, (ISSET_FLAG_C()));
-    set_flag_v_add32 (result32, reg_HL, reg_SP);
+    result32 = UINT32_T (reg_HL + reg_stackpointer + (ISSET_FLAG_C()));
+    set_flag_h_add32 (reg_HL, reg_stackpointer, (ISSET_FLAG_C()));
+    set_flag_v_add32 (result32, reg_HL, reg_stackpointer);
     debug_printf ("ADC  HL,SP");
     SET_HL(result32);
     set_flags32_c_z_s(result32);
@@ -1280,24 +1280,24 @@ cmd_add_ii_sp (void)
     {
         ADD_CLOCKCYCLES(15);
         debug_printf ("ADD  IX,SP");
-        result32 = GET_IX() + reg_SP;
-        set_flag_h_add32 (GET_IX(), reg_SP, 0);
+        result32 = GET_IX() + reg_stackpointer;
+        set_flag_h_add32 (GET_IX(), reg_stackpointer, 0);
         SET_IX(result32);
     }
     else if (iyflags)
     {
         ADD_CLOCKCYCLES(15);
         debug_printf ("ADD  IY,SP");
-        result32 = GET_IY() + reg_SP;
-        set_flag_h_add32 (GET_IY(), reg_SP, 0);
+        result32 = GET_IY() + reg_stackpointer;
+        set_flag_h_add32 (GET_IY(), reg_stackpointer, 0);
         SET_IY(result32);
     }
     else
     {
         ADD_CLOCKCYCLES(11);
         debug_printf ("ADD  HL,SP");
-        result32 = GET_HL() + reg_SP;
-        set_flag_h_add32 (GET_HL(), reg_SP, 0);
+        result32 = GET_HL() + reg_stackpointer;
+        set_flag_h_add32 (GET_HL(), reg_stackpointer, 0);
         SET_HL(result32);
     }
 
@@ -1572,7 +1572,7 @@ cmd_call (void)
  *  C       complement
  *  N       0
  *  P/V     unaffected
- *  H       undefined
+ *  H       previous carry
  *  Z       unaffected
  *  S       unaffected
  *-------------------------------------------------------------------------------------------------------------------------------------------
@@ -1584,10 +1584,12 @@ cmd_ccf (void)
 
     if (ISSET_FLAG_C())
     {
+        SET_FLAG_H();
         RES_FLAG_C();
     }
     else
     {
+        RES_FLAG_H();
         SET_FLAG_C();
     }
 
@@ -2301,7 +2303,7 @@ static INLINE void
 cmd_dec_sp (void)
 {
     ADD_CLOCKCYCLES(6);
-    reg_SP--;
+    reg_stackpointer--;
     debug_printf ("DEC  SP");
     reg_PC++;
 }
@@ -2319,6 +2321,7 @@ cmd_di (void)
 {
     ADD_CLOCKCYCLES(4);
     iff1 = 0;
+    iff2 = 0;
     debug_printf ("DI");
     reg_PC++;
 }
@@ -2369,6 +2372,7 @@ cmd_ei (void)
 {
     ADD_CLOCKCYCLES(4);
     iff1 = 1;
+    iff2 = 1;
     debug_printf ("EI");
     reg_PC++;
 }
@@ -2466,7 +2470,7 @@ cmd_ex_ind_sp_ii (void)
         debug_printf ("EX   (SP),HL");
     }
 
-    addr = reg_SP;
+    addr = reg_stackpointer;
     rl = zx_ram_get_8 (addr);
     rh = zx_ram_get_8 (addr + 1);
 
@@ -2610,7 +2614,7 @@ cmd_im2 (void)
  *  C       unaffected
  *  N       0
  *  P/V     detects parity
- *  H       affected as defined     TODO
+ *  H       0
  *  Z       affected as defined
  *  S       affected as defined
  *-------------------------------------------------------------------------------------------------------------------------------------------
@@ -2624,6 +2628,7 @@ cmd_in_r_ind_c (uint8_t ridx)
     result16 = zxio_in_port (reg_B, reg_C);
     SET_R(ridx, result16);
     set_flags_z_s(result16);
+    RES_FLAG_H();
     RES_FLAG_N();
     set_flag_p(GET_R(ridx));
     reg_PC++;
@@ -2639,7 +2644,7 @@ cmd_in_r_ind_c (uint8_t ridx)
  *  C       unaffected
  *  N       0
  *  P/V     detects parity
- *  H       affected as defined     TODO
+ *  H       0
  *  Z       affected as defined
  *  S       affected as defined
  *-------------------------------------------------------------------------------------------------------------------------------------------
@@ -2652,6 +2657,7 @@ cmd_in_ind_c (void)
     ADD_CLOCKCYCLES(12);
     result16 = zxio_in_port (reg_B, reg_C);
     set_flags_z_s(result16);
+    RES_FLAG_H();
     RES_FLAG_N();
     set_flag_p(UINT8_T (result16));
     reg_PC++;
@@ -2855,7 +2861,7 @@ static INLINE void
 cmd_inc_sp (void)
 {
     ADD_CLOCKCYCLES(6);
-    reg_SP++;
+    reg_stackpointer++;
     debug_printf ("INC  SP");
     reg_PC++;
 }
@@ -2865,36 +2871,47 @@ cmd_inc_sp (void)
  *
  * Clock cycles: 16
  *
- * FLAGS:
- *  C       unaffected
- *  N       1
- *  P/V     ?
- *  H       ?
+ * FLAGS: (undocumented formulas, see "The Undocumented Z80 Documented" by Sean Young)
+ *  C       set if (val + ((C - 1) & 0xFF)) > 0xFF
+ *  N       bit 7 of val (the byte read from the port)
+ *  P/V     parity of ((k & 7) ^ B), k = val + ((C - 1) & 0xFF)
+ *  H       set if (val + ((C - 1) & 0xFF)) > 0xFF
  *  Z       set if B = 0 after execution
- *  S       ?
+ *  S       bit 7 of B after execution
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static INLINE void
 cmd_ind (void)
 {
     uint16_t    addr;
+    uint8_t     val;
+    uint16_t    k;
 
     ADD_CLOCKCYCLES(16);
     addr = GET_HL();
-    zx_ram_set_8(addr, zxio_in_port (reg_B, reg_C));
+    val = zxio_in_port (reg_B, reg_C);
+    zx_ram_set_8(addr, val);
     reg_B--;
     addr--;
     SET_HL(addr);
 
-    if (reg_B == 0)
+    k = val + ((reg_C - 1) & 0xFF);
+
+    set_flags_z_s(reg_B);
+    if (val & 0x80) { SET_FLAG_N(); } else { RES_FLAG_N(); }
+
+    if (k > 0xFF)
     {
-        SET_FLAG_Z();
+        SET_FLAG_H();
+        SET_FLAG_C();
     }
     else
     {
-        RES_FLAG_Z();
+        RES_FLAG_H();
+        RES_FLAG_C();
     }
-    SET_FLAG_N();
+
+    set_flag_p (UINT8_T ((k & 0x07) ^ reg_B));
 
     debug_printf ("IND");
     reg_PC++;
@@ -2905,25 +2922,28 @@ cmd_ind (void)
  *
  * Clock cycles: 21/16
  *
- * FLAGS:
- *  C       unaffected
- *  N       1
- *  P/V     ?
- *  H       ?
- *  Z       1
- *  S       ?
+ * FLAGS: same undocumented formulas as IND, computed from the LAST byte transferred
+ *  C       set if (val + ((C - 1) & 0xFF)) > 0xFF
+ *  N       bit 7 of val (the last byte read from the port)
+ *  P/V     parity of ((k & 7) ^ B), k = val + ((C - 1) & 0xFF)
+ *  H       set if (val + ((C - 1) & 0xFF)) > 0xFF
+ *  Z       1 (B is always 0 when the loop ends)
+ *  S       bit 7 of B after execution (always 0)
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static INLINE void
 cmd_indr (void)
 {
     uint16_t    addr;
+    uint8_t     val;
+    uint16_t    k;
 
     addr = GET_HL();
 
     do
     {
-        zx_ram_set_8(addr, zxio_in_port (reg_B, reg_C));
+        val = zxio_in_port (reg_B, reg_C);
+        zx_ram_set_8(addr, val);
         reg_B--;
         addr--;
 
@@ -2939,8 +2959,24 @@ cmd_indr (void)
 
     SET_HL(addr);
 
-    SET_FLAG_N();
-    SET_FLAG_Z();
+    k = val + ((reg_C - 1) & 0xFF);
+
+    set_flags_z_s(reg_B);
+    if (val & 0x80) { SET_FLAG_N(); } else { RES_FLAG_N(); }
+
+    if (k > 0xFF)
+    {
+        SET_FLAG_H();
+        SET_FLAG_C();
+    }
+    else
+    {
+        RES_FLAG_H();
+        RES_FLAG_C();
+    }
+
+    set_flag_p (UINT8_T ((k & 0x07) ^ reg_B));
+
     debug_printf ("INDR");
     reg_PC++;
 }
@@ -2950,36 +2986,47 @@ cmd_indr (void)
  *
  * Clock cycles: 16
  *
- * FLAGS:
- *  C       unaffected
- *  N       1
- *  P/V     ?
- *  H       ?
+ * FLAGS: (undocumented formulas, see "The Undocumented Z80 Documented")
+ *  C       set if (val + ((C + 1) & 0xFF)) > 0xFF
+ *  N       bit 7 of val (the byte read from the port)
+ *  P/V     parity of ((k & 7) ^ B), k = val + ((C + 1) & 0xFF)
+ *  H       set if (val + ((C + 1) & 0xFF)) > 0xFF
  *  Z       set if B = 0 after execution
- *  S       ?
+ *  S       bit 7 of B after execution
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static INLINE void
 cmd_ini (void)
 {
     uint16_t    addr;
+    uint8_t     val;
+    uint16_t    k;
 
     ADD_CLOCKCYCLES(16);
     addr = GET_HL();
-    zx_ram_set_8(addr, zxio_in_port (reg_B, reg_C));
+    val = zxio_in_port (reg_B, reg_C);
+    zx_ram_set_8(addr, val);
     reg_B--;
     addr++;
     SET_HL(addr);
 
-    if (reg_B == 0)
+    k = val + ((reg_C + 1) & 0xFF);
+
+    set_flags_z_s(reg_B);
+    if (val & 0x80) { SET_FLAG_N(); } else { RES_FLAG_N(); }
+
+    if (k > 0xFF)
     {
-        SET_FLAG_Z();
+        SET_FLAG_H();
+        SET_FLAG_C();
     }
     else
     {
-        RES_FLAG_Z();
+        RES_FLAG_H();
+        RES_FLAG_C();
     }
-    SET_FLAG_N();
+
+    set_flag_p (UINT8_T ((k & 0x07) ^ reg_B));
 
     debug_printf ("INI");
     reg_PC++;
@@ -2990,25 +3037,28 @@ cmd_ini (void)
  *
  * Clock cycles: 21/16
  *
- * FLAGS:
- *  C       unaffected
- *  N       1
- *  P/V     ?
- *  H       ?
- *  Z       1
- *  S       ?
+ * FLAGS: same undocumented formulas as INI, computed from the LAST byte transferred
+ *  C       set if (val + ((C + 1) & 0xFF)) > 0xFF
+ *  N       bit 7 of val (the last byte read from the port)
+ *  P/V     parity of ((k & 7) ^ B), k = val + ((C + 1) & 0xFF)
+ *  H       set if (val + ((C + 1) & 0xFF)) > 0xFF
+ *  Z       1 (B is always 0 when the loop ends)
+ *  S       bit 7 of B after execution (always 0)
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static INLINE void
 cmd_inir (void)
 {
     uint16_t    addr;
+    uint8_t     val;
+    uint16_t    k;
 
     addr = GET_HL();
 
     do
     {
-        zx_ram_set_8(addr, zxio_in_port (reg_B, reg_C));
+        val = zxio_in_port (reg_B, reg_C);
+        zx_ram_set_8(addr, val);
         reg_B--;
         addr++;
 
@@ -3023,8 +3073,25 @@ cmd_inir (void)
     } while (reg_B != 0);
 
     SET_HL(addr);
-    SET_FLAG_N();
-    SET_FLAG_Z();
+
+    k = val + ((reg_C + 1) & 0xFF);
+
+    set_flags_z_s(reg_B);
+    if (val & 0x80) { SET_FLAG_N(); } else { RES_FLAG_N(); }
+
+    if (k > 0xFF)
+    {
+        SET_FLAG_H();
+        SET_FLAG_C();
+    }
+    else
+    {
+        RES_FLAG_H();
+        RES_FLAG_C();
+    }
+
+    set_flag_p (UINT8_T ((k & 0x07) ^ reg_B));
+
     debug_printf ("INIR");
     reg_PC++;
 }
@@ -3282,7 +3349,7 @@ cmd_ld_sp_ind_nn (void)
     ADD_CLOCKCYCLES(20);
     nn = get_nn ();
 
-    reg_SP = zx_ram_get_16 (nn);
+    reg_stackpointer = zx_ram_get_16 (nn);
     debug_printf ("LD   SP,(%04Xh)", nn);
     reg_PC++;
 }
@@ -3360,19 +3427,19 @@ cmd_ld_sp_ii (void)
     {
         ADD_CLOCKCYCLES(10);
         debug_printf ("LD   SP,IX");
-        reg_SP = GET_IX();
+        reg_stackpointer = GET_IX();
     }
     else if (iyflags)
     {
         ADD_CLOCKCYCLES(10);
         debug_printf ("LD   SP,IY");
-        reg_SP = GET_IY();
+        reg_stackpointer = GET_IY();
     }
     else
     {
         ADD_CLOCKCYCLES(6);
         debug_printf ("LD   SP,HL");
-        reg_SP = GET_HL();
+        reg_stackpointer = GET_HL();
     }
 
     reg_PC++;
@@ -3390,8 +3457,8 @@ static INLINE void
 cmd_ld_sp_nn (void)
 {
     ADD_CLOCKCYCLES(10);
-    reg_SP = get_nn ();
-    debug_printf ("LD  SP,%04Xh", reg_SP);
+    reg_stackpointer = get_nn ();
+    debug_printf ("LD  SP,%04Xh", reg_stackpointer);
     reg_PC++;
 }
 
@@ -3754,15 +3821,34 @@ cmd_ld_a_ind_rr (uint8_t rridx)
  *
  * Clock cycles: 9
  *
- * FLAGS: unaffected
+ * FLAGS:
+ *  C       unaffected
+ *  N       0
+ *  P/V     contains contents of IFF2
+ *  H       0
+ *  Z       affected as defined
+ *  S       affected as defined
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static INLINE void
 cmd_ld_a_i (void)
 {
     ADD_CLOCKCYCLES(9);
+    reg_A = reg_interrupt;
+    set_flags_z_s (reg_A);
+    RES_FLAG_H();
+    RES_FLAG_N();
+
+    if (iff2)
+    {
+        SET_FLAG_PV();
+    }
+    else
+    {
+        RES_FLAG_PV();
+    }
+
     debug_printf ("LD   A,I");
-    reg_A = reg_I;
     reg_PC++;
 }
 
@@ -3779,7 +3865,7 @@ cmd_ld_i_a (void)
 {
     ADD_CLOCKCYCLES(9);
     debug_printf ("LD   I,A");
-    reg_I = reg_A;
+    reg_interrupt = reg_A;
     reg_PC++;
 }
 
@@ -3801,7 +3887,7 @@ static INLINE void
 cmd_ld_a_r (void)
 {
     ADD_CLOCKCYCLES(9);
-    reg_A = reg_R;
+    reg_A = reg_refresh;
     set_flags_z_s (reg_A);
     RES_FLAG_H();
     RES_FLAG_N();
@@ -3831,7 +3917,7 @@ static INLINE void
 cmd_ld_r_a (void)
 {
     ADD_CLOCKCYCLES(9);
-    reg_R = reg_A;
+    reg_refresh = reg_A;
     debug_printf ("LD   R,A");
     reg_PC++;
 }
@@ -3851,7 +3937,7 @@ cmd_ld_ind_nn_sp (void)
 
     ADD_CLOCKCYCLES(20);
     debug_printf ("LD   (%04Xh),SP", addr);
-    zx_ram_set_16 (addr, reg_SP);
+    zx_ram_set_16 (addr, reg_stackpointer);
     reg_PC++;
 }
 
@@ -4312,13 +4398,13 @@ cmd_out_ind_c_r (uint8_t value)
  *
  * Clock cycles: 16
  *
- * FLAGS:
- *  C       unaffected
- *  N       1
- *  P/V     ?
- *  H       ?
+ * FLAGS: (undocumented formulas, see "The Undocumented Z80 Documented")
+ *  C       set if (val + L) > 0xFF, L = new low byte of HL (after decrement)
+ *  N       bit 7 of val (the byte written to the port)
+ *  P/V     parity of ((k & 7) ^ B), k = val + L
+ *  H       set if (val + L) > 0xFF
  *  Z       set if B = 0 after execution
- *  S       ?
+ *  S       bit 7 of B after execution
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static INLINE void
@@ -4326,6 +4412,7 @@ cmd_outd (void)
 {
     uint16_t    addr;
     uint8_t     ramval;
+    uint16_t    k;
 
     ADD_CLOCKCYCLES(16);
     debug_printf ("OUTD");
@@ -4333,19 +4420,27 @@ cmd_outd (void)
     ramval = zx_ram_get_8 (addr);
     zxio_out_port (reg_B, reg_C, ramval);
     reg_B--;
+    addr--;
+    SET_HL(addr);
 
-    if (reg_B == 0)
+    k = ramval + UINT8_T (addr);
+
+    set_flags_z_s(reg_B);
+    if (ramval & 0x80) { SET_FLAG_N(); } else { RES_FLAG_N(); }
+
+    if (k > 0xFF)
     {
-        SET_FLAG_Z();
+        SET_FLAG_H();
+        SET_FLAG_C();
     }
     else
     {
-        RES_FLAG_Z();
+        RES_FLAG_H();
+        RES_FLAG_C();
     }
 
-    addr--;
-    SET_HL(addr);
-    SET_FLAG_N ();
+    set_flag_p (UINT8_T ((k & 0x07) ^ reg_B));
+
     reg_PC++;
 }
 
@@ -4354,25 +4449,28 @@ cmd_outd (void)
  *
  * Clock cycles: 21/16
  *
- * FLAGS:
- *  C       unaffected
- *  N       1
- *  P/V     ?
- *  H       ?
- *  Z       1
- *  S       ?
+ * FLAGS: same undocumented formulas as OUTD, computed from the LAST byte transferred
+ *  C       set if (val + L) > 0xFF, L = new low byte of HL (after decrement)
+ *  N       bit 7 of val (the last byte written to the port)
+ *  P/V     parity of ((k & 7) ^ B), k = val + L
+ *  H       set if (val + L) > 0xFF
+ *  Z       1 (B is always 0 when the loop ends)
+ *  S       bit 7 of B after execution (always 0)
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static INLINE void
 cmd_otdr (void)
 {
     uint16_t    addr;
+    uint8_t     ramval;
+    uint16_t    k;
 
     addr = GET_HL();
 
     do
     {
-        zxio_out_port (reg_B, reg_C, zx_ram_get_8 (addr));
+        ramval = zx_ram_get_8 (addr);
+        zxio_out_port (reg_B, reg_C, ramval);
         addr--;
         reg_B--;
 
@@ -4387,8 +4485,25 @@ cmd_otdr (void)
     } while (reg_B != 0);
 
     SET_HL(addr);
-    SET_FLAG_N();
-    SET_FLAG_Z();
+
+    k = ramval + UINT8_T (addr);
+
+    set_flags_z_s(reg_B);
+    if (ramval & 0x80) { SET_FLAG_N(); } else { RES_FLAG_N(); }
+
+    if (k > 0xFF)
+    {
+        SET_FLAG_H();
+        SET_FLAG_C();
+    }
+    else
+    {
+        RES_FLAG_H();
+        RES_FLAG_C();
+    }
+
+    set_flag_p (UINT8_T ((k & 0x07) ^ reg_B));
+
     debug_printf ("OTDR");
     reg_PC++;
 }
@@ -4398,13 +4513,13 @@ cmd_otdr (void)
  *
  * Clock cycles: 16
  *
- * FLAGS:
- *  C       unaffected
- *  N       1
- *  P/V     ?
- *  H       ?
+ * FLAGS: (undocumented formulas, see "The Undocumented Z80 Documented")
+ *  C       set if (val + L) > 0xFF, L = new low byte of HL (after increment)
+ *  N       bit 7 of val (the byte written to the port)
+ *  P/V     parity of ((k & 7) ^ B), k = val + L
+ *  H       set if (val + L) > 0xFF
  *  Z       set if B = 0 after execution
- *  S       ?
+ *  S       bit 7 of B after execution
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static INLINE void
@@ -4412,6 +4527,7 @@ cmd_outi (void)
 {
     uint16_t    addr;
     uint8_t     ramval;
+    uint16_t    k;
 
     ADD_CLOCKCYCLES(16);
     debug_printf ("OUTI");
@@ -4419,19 +4535,27 @@ cmd_outi (void)
     ramval = zx_ram_get_8 (addr);
     zxio_out_port (reg_B, reg_C, ramval);
     reg_B--;
+    addr++;
+    SET_HL(addr);
 
-    if (reg_B == 0)
+    k = ramval + UINT8_T (addr);
+
+    set_flags_z_s(reg_B);
+    if (ramval & 0x80) { SET_FLAG_N(); } else { RES_FLAG_N(); }
+
+    if (k > 0xFF)
     {
-        SET_FLAG_Z();
+        SET_FLAG_H();
+        SET_FLAG_C();
     }
     else
     {
-        RES_FLAG_Z();
+        RES_FLAG_H();
+        RES_FLAG_C();
     }
 
-    addr++;
-    SET_HL(addr);
-    SET_FLAG_N();
+    set_flag_p (UINT8_T ((k & 0x07) ^ reg_B));
+
     reg_PC++;
 }
 
@@ -4440,13 +4564,13 @@ cmd_outi (void)
  *
  * Clock cycles: 21/16
  *
- * FLAGS:
- *  C       unaffected
- *  N       1
- *  P/V     ?
- *  H       ?
- *  Z       1
- *  S       ?
+ * FLAGS: same undocumented formulas as OUTI, computed from the LAST byte transferred
+ *  C       set if (val + L) > 0xFF, L = new low byte of HL (after increment)
+ *  N       bit 7 of val (the last byte written to the port)
+ *  P/V     parity of ((k & 7) ^ B), k = val + L
+ *  H       set if (val + L) > 0xFF
+ *  Z       1 (B is always 0 when the loop ends)
+ *  S       bit 7 of B after execution (always 0)
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static INLINE void
@@ -4454,6 +4578,7 @@ cmd_otir (void)
 {
     uint16_t    addr;
     uint8_t     ramval;
+    uint16_t    k;
 
     addr = GET_HL();
 
@@ -4475,8 +4600,25 @@ cmd_otir (void)
     } while (reg_B != 0);
 
     SET_HL(addr);
-    SET_FLAG_N();
-    SET_FLAG_Z();
+
+    k = ramval + UINT8_T (addr);
+
+    set_flags_z_s(reg_B);
+    if (ramval & 0x80) { SET_FLAG_N(); } else { RES_FLAG_N(); }
+
+    if (k > 0xFF)
+    {
+        SET_FLAG_H();
+        SET_FLAG_C();
+    }
+    else
+    {
+        RES_FLAG_H();
+        RES_FLAG_C();
+    }
+
+    set_flag_p (UINT8_T ((k & 0x07) ^ reg_B));
+
     debug_printf ("OTIR");
     reg_PC++;
 }
@@ -4723,6 +4865,7 @@ cmd_retn (void)
     ADD_CLOCKCYCLES(14);
     debug_printf ("RETN");
     reg_PC = pop16();
+    iff1 = iff2;
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
@@ -4973,6 +5116,15 @@ cmd_rrd (void)
     else
     {
         RES_FLAG_Z();
+    }
+
+    if (reg_A & 0x80)
+    {
+        SET_FLAG_S();
+    }
+    else
+    {
+        RES_FLAG_S();
     }
 
     set_flag_p(reg_A);
@@ -5355,9 +5507,9 @@ cmd_sbc_hl_sp (void)
     uint32_t    result32;
 
     ADD_CLOCKCYCLES(15);
-    result32 = GET_HL() - reg_SP - ISSET_FLAG_C();
-    set_flag_h_sub32 (GET_HL(), reg_SP, ISSET_FLAG_C());
-    set_flag_v_sub32 (result32, GET_HL(), reg_SP);
+    result32 = GET_HL() - reg_stackpointer - ISSET_FLAG_C();
+    set_flag_h_sub32 (GET_HL(), reg_stackpointer, ISSET_FLAG_C());
+    set_flag_v_sub32 (result32, GET_HL(), reg_stackpointer);
     debug_printf ("SBC  HL,SP");
     SET_HL(result32);
     set_flags32_c_z_s (result32);
@@ -5981,7 +6133,7 @@ cmd_srl_r (uint8_t tridx, uint8_t sridx, int8_t d)
  *  P/V     unknown (set as Z?)
  *  H       1
  *  Z       affected as defined
- *  S       unknown
+ *  S       set if b=7 and bit 7 of the tested location is set, otherwise reset
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static INLINE void
@@ -6000,6 +6152,15 @@ cmd_bit_x_r (uint8_t bit, uint8_t sridx, int8_t d)
     {
         SET_FLAG_Z();
         SET_FLAG_PV();
+    }
+
+    if (bit == 7 && (z80_bit_values.value & 0x80))
+    {
+        SET_FLAG_S();
+    }
+    else
+    {
+        RES_FLAG_S();
     }
 
     RES_FLAG_N();
@@ -6216,11 +6377,11 @@ z80_reset (void)
     memset (z80_regs, 0, N_REGS);
     memset (z80_regs2, 0, N_REGS);
 
-    reg_SP                  = 0x0000;
+    reg_stackpointer        = 0x0000;
     reg_PC                  = 0x0000;
     cur_PC                  = 0x0000;
-    reg_I                   = 0x00;
-    reg_R                   = 0x00;
+    reg_interrupt           = 0x00;
+    reg_refresh             = 0x00;
     iff1                    = 0;
     ixflags                 = 0;
     iyflags                 = 0;
@@ -6532,7 +6693,7 @@ save_snapshot (void)
     {
         uint16_t    idx;
         uint8_t     val;
-        uint8_t     flag = UINT8_T (((reg_R >> 7) & 0x01) | (zx_border_color << 1));
+        uint8_t     flag = UINT8_T (((reg_refresh >> 7) & 0x01) | (zx_border_color << 1));
 
         snap_write_byte (fp, reg_A);                            // 0 A
         snap_write_byte (fp, reg_F);                            // 1 F
@@ -6541,9 +6702,9 @@ save_snapshot (void)
         snap_write_byte (fp, reg_L);                            // 4 L
         snap_write_byte (fp, reg_H);                            // 5 H
         snap_write_word (fp, 0x0000);                           // 6+7 PC (snapshot version 3: write 0x0000)
-        snap_write_word (fp, reg_SP);                           // 8+9 stack pointer
-        snap_write_byte (fp, reg_I);                            // 10 Interrupt register
-        snap_write_byte (fp, reg_R & 0x7F);                     // 11 Refresh register (Bit 7 is not significant!)
+        snap_write_word (fp, reg_stackpointer);                 // 8+9 stack pointer
+        snap_write_byte (fp, reg_interrupt);                    // 10 Interrupt register
+        snap_write_byte (fp, reg_refresh & 0x7F);               // 11 Refresh register (Bit 7 is not significant!)
         snap_write_byte (fp, flag);                             // 12 Bit 0  : Bit 7 of the R-register
                                                                 //    Bit 1-3: Border colour
                                                                 //    Bit 4  : 1=Basic SamRom switched in
@@ -6718,8 +6879,8 @@ load_snapshot (void)
         snap_read_byte (fp, &reg_L);                            // 4 L
         snap_read_byte (fp, &reg_H);                            // 5 H
         snap_read_word (fp, &reg_PC);                           // 6+7 PC (if PC = 0x0000, see below: snap version 2/3)
-        snap_read_word (fp, &reg_SP);                           // 8+9 stack pointer
-        snap_read_byte (fp, &reg_I);                            // 10 Interrupt register
+        snap_read_word (fp, &reg_stackpointer);                 // 8+9 stack pointer
+        snap_read_byte (fp, &reg_interrupt);                    // 10 Interrupt register
         snap_read_byte (fp, &dummy);                            // 11 Refresh register (Bit 7 is not significant!)
         snap_read_byte (fp, &flag);                             // 12 Bit 0  : Bit 7 of the R-register
                                                                 //    Bit 1-3: Border colour
@@ -7005,21 +7166,21 @@ load_snapshot (void)
 void
 tape_prepare_load (uint8_t use_regs2)
 {
-    uint16_t    base_addr   = GET_IX();                                 // base address
-    uint16_t    maxlen      = GET_DE();                                 // maximum length
-    uint8_t     load;                                                   // load or verify
-    uint8_t     load_data;                                              // load data or load header
-    uint8_t     rtc = 0;                                                // 1 = success, 0 = failure
+    uint16_t    base_addr   = GET_IX();                                     // base address
+    uint16_t    maxlen      = GET_DE();                                     // maximum length
+    uint8_t     load;                                                       // load or verify
+    uint8_t     load_data;                                                  // load data or load header
+    uint8_t     rtc = 0;                                                    // 1 = success, 0 = failure
 
     if (use_regs2)
     {
-        load        = (reg_F2 & FLAG_C) ? 1 : 0;                        // load or verify
-        load_data   = (reg_A2 != 0x00) ? 1 : 0;                         // load data or load header
+        load        = (reg_F2 & FLAG_C) ? 1 : 0;                            // load or verify
+        load_data   = (reg_A2 != 0x00) ? 1 : 0;                             // load data or load header
     }
     else
     {
-        load        = ISSET_FLAG_C() ? 1 : 0;                             // load or verify
-        load_data   = (reg_A != 0x00) ? 1 : 0;                          // load data or load header
+        load        = ISSET_FLAG_C() ? 1 : 0;                               // load or verify
+        load_data   = (reg_A != 0x00) ? 1 : 0;                              // load data or load header
     }
 
 #ifdef DEBUG
@@ -7027,9 +7188,9 @@ tape_prepare_load (uint8_t use_regs2)
     char        req_name[11];
     uint16_t    req_len;
 
-    if (ram[reg_SP] + (ram[reg_SP + 1] << 8) == 0x771)                  // called from 0x0771
+    if (ram[reg_stackpointer] + (ram[reg_stackpointer + 1] << 8) == 0x771)  // called from 0x0771
     {
-        uint8_t *   ptr         = ram + base_addr - 0x11;               // pointer to requested data
+        uint8_t *   ptr         = ram + base_addr - 0x11;                   // pointer to requested data
 
         req_type    = ptr[0];
 
@@ -7804,7 +7965,7 @@ z80 (void)
                 }
                 else if (interrupt_mode == 2)
                 {
-                    uint16_t vector_addr = UINT16_T ((reg_I << 8) | 0);
+                    uint16_t vector_addr = UINT16_T ((reg_interrupt << 8) | 0xFF);    // data bus byte is conventionally 0xFF on ZX Spectrum
                     ADD_CLOCKCYCLES (19);
                     reg_PC = zx_ram_get_16 (vector_addr);
                 }
@@ -7874,7 +8035,7 @@ z80 (void)
                 save_debug = 0;
             }
 #endif
-            debug_printf ("\r\nPC=%04X SP=%04X [%02X%02X]  ", reg_PC, reg_SP, ram[reg_SP + 1], ram[reg_SP]);
+            debug_printf ("\r\nPC=%04X SP=%04X [%02X%02X]  ", reg_PC, reg_stackpointer, ram[reg_stackpointer + 1], ram[reg_stackpointer]);
             debug_printf ("%02X %02X %02X %02X   ", ram[reg_PC], ram[reg_PC + 1], ram[reg_PC + 2], ram[reg_PC + 3]);
             debug_printf ("AF=%02X%02X BC=%02X%02X DE=%02X%02X HL=%02X%02X IX=%02X%02X IY=%02X%02X ",
                           reg_A, reg_F, reg_B, reg_C, reg_D, reg_E, reg_H, reg_L, reg_IXH, reg_IXL, reg_IYH, reg_IYL);

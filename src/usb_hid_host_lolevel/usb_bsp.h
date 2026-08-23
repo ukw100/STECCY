@@ -37,20 +37,20 @@
 
 
 //#define USE_ACCURATE_TIME
-#define TIM_MSEC_DELAY						0x01
-#define TIM_USEC_DELAY						0x02
+#define TIM_MSEC_DELAY                                          0x01
+#define TIM_USEC_DELAY                                          0x02
 
 // Power control
 #ifdef USE_USB_OTG_FS
-	//F4-Discovery board
-	#define HOST_POWERSW_PORT_RCC			RCC_AHB1Periph_GPIOC
-	#define HOST_POWERSW_PORT				GPIOC
-	#define HOST_POWERSW_VBUS				GPIO_Pin_0
+        //F4-Discovery board
+        #define HOST_POWERSW_PORT_RCC                   RCC_AHB1Periph_GPIOC
+        #define HOST_POWERSW_PORT                               GPIOC
+        #define HOST_POWERSW_VBUS                               GPIO_Pin_0
 #else
-	//F429-Discovery board
-	#define HOST_POWERSW_PORT_RCC			RCC_AHB1Periph_GPIOC
-	#define HOST_POWERSW_PORT				GPIOC
-	#define HOST_POWERSW_VBUS				GPIO_Pin_4
+        //F429-Discovery board
+        #define HOST_POWERSW_PORT_RCC                   RCC_AHB1Periph_GPIOC
+        #define HOST_POWERSW_PORT                               GPIOC
+        #define HOST_POWERSW_VBUS                               GPIO_Pin_4
 #endif
 
 /** @addtogroup USB_OTG_DRIVER

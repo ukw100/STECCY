@@ -57,9 +57,9 @@
 *  when FS core is used.
 *******************************************************************************/
 #ifndef USE_USB_OTG_HS
-	#ifndef USE_USB_OTG_FS
-		#define USE_USB_OTG_FS
-	#endif
+        #ifndef USE_USB_OTG_FS
+                #define USE_USB_OTG_FS
+        #endif
 #endif
 
 #ifdef USE_USB_OTG_HS

@@ -64,24 +64,24 @@ extern __IO int16_t  prev_x, prev_y;
 /*  The purpose of this register is to speed up the execution */
 
 USBH_Usr_cb_TypeDef USR_Callbacks = {
-	USBH_USR_Init,
-	USBH_USR_DeInit,
-	USBH_USR_DeviceAttached,
-	USBH_USR_ResetDevice,
-	USBH_USR_DeviceDisconnected,
-	USBH_USR_OverCurrentDetected,
-	USBH_USR_DeviceSpeedDetected,
-	USBH_USR_Device_DescAvailable,
-	USBH_USR_DeviceAddressAssigned,
-	USBH_USR_Configuration_DescAvailable,
-	USBH_USR_Manufacturer_String,
-	USBH_USR_Product_String,
-	USBH_USR_SerialNum_String,
-	USBH_USR_EnumerationDone,
-	USBH_USR_UserInput,
-	NULL,
-	USBH_USR_DeviceNotSupported,
-	USBH_USR_UnrecoveredError
+        USBH_USR_Init,
+        USBH_USR_DeInit,
+        USBH_USR_DeviceAttached,
+        USBH_USR_ResetDevice,
+        USBH_USR_DeviceDisconnected,
+        USBH_USR_OverCurrentDetected,
+        USBH_USR_DeviceSpeedDetected,
+        USBH_USR_Device_DescAvailable,
+        USBH_USR_DeviceAddressAssigned,
+        USBH_USR_Configuration_DescAvailable,
+        USBH_USR_Manufacturer_String,
+        USBH_USR_Product_String,
+        USBH_USR_SerialNum_String,
+        USBH_USR_EnumerationDone,
+        USBH_USR_UserInput,
+        NULL,
+        USBH_USR_DeviceNotSupported,
+        USBH_USR_UnrecoveredError
 };
 
 /**
@@ -91,7 +91,7 @@ USBH_Usr_cb_TypeDef USR_Callbacks = {
 * @retval None
 */
 void USBH_USR_Init(void) {
-	usb_hid_host_result = USB_HID_HOST_RESULT_DISCONNECTED;
+        usb_hid_host_result = USB_HID_HOST_RESULT_DISCONNECTED;
 }
 
 /**
@@ -101,7 +101,7 @@ void USBH_USR_Init(void) {
 * @retval None
 */
 void USBH_USR_DeviceAttached(void) {
-	usb_hid_host_result = USB_HID_HOST_RESULT_DISCONNECTED;
+        usb_hid_host_result = USB_HID_HOST_RESULT_DISCONNECTED;
 }
 
 /**
@@ -110,7 +110,7 @@ void USBH_USR_DeviceAttached(void) {
 * @retval None
 */
 void USBH_USR_UnrecoveredError(void) {
-	usb_hid_host_result = USB_HID_HOST_RESULT_ERROR;
+        usb_hid_host_result = USB_HID_HOST_RESULT_ERROR;
 }
 
 /**
@@ -120,7 +120,7 @@ void USBH_USR_UnrecoveredError(void) {
 * @retval None
 */
 void USBH_USR_DeviceDisconnected (void) {
-	usb_hid_host_result = USB_HID_HOST_RESULT_DISCONNECTED;
+        usb_hid_host_result = USB_HID_HOST_RESULT_DISCONNECTED;
 }
 
 /**
@@ -130,7 +130,7 @@ void USBH_USR_DeviceDisconnected (void) {
 * @retval None
 */
 void USBH_USR_ResetDevice(void) {
-	usb_hid_host_result = USB_HID_HOST_RESULT_DISCONNECTED;
+        usb_hid_host_result = USB_HID_HOST_RESULT_DISCONNECTED;
 }
 
 
@@ -141,12 +141,12 @@ void USBH_USR_ResetDevice(void) {
 * @retval None
 */
 void USBH_USR_DeviceSpeedDetected(uint8_t DeviceSpeed) {
-	if (DeviceSpeed == HPRT0_PRTSPD_HIGH_SPEED) {
-	} else if (DeviceSpeed == HPRT0_PRTSPD_FULL_SPEED) {
-	} else if (DeviceSpeed == HPRT0_PRTSPD_LOW_SPEED) {
-	} else {
-		usb_hid_host_result = USB_HID_HOST_RESULT_ERROR;
-	}
+        if (DeviceSpeed == HPRT0_PRTSPD_HIGH_SPEED) {
+        } else if (DeviceSpeed == HPRT0_PRTSPD_FULL_SPEED) {
+        } else if (DeviceSpeed == HPRT0_PRTSPD_LOW_SPEED) {
+        } else {
+                usb_hid_host_result = USB_HID_HOST_RESULT_ERROR;
+        }
 }
 
 /**
@@ -233,7 +233,7 @@ void USBH_USR_EnumerationDone(void) {
 * @retval None
 */
 void USBH_USR_DeviceNotSupported(void) {
-	usb_hid_host_result = USB_HID_HOST_RESULT_DEVICE_NOT_SUPPORTED;
+        usb_hid_host_result = USB_HID_HOST_RESULT_DEVICE_NOT_SUPPORTED;
 }
 
 
@@ -244,7 +244,7 @@ void USBH_USR_DeviceNotSupported(void) {
 * @retval USBH_USR_Status : User response for key button
 */
 USBH_USR_Status USBH_USR_UserInput(void) {
-	return USBH_USR_RESP_OK;
+        return USBH_USR_RESP_OK;
 }
 
 /**
@@ -254,7 +254,7 @@ USBH_USR_Status USBH_USR_UserInput(void) {
 * @retval None
 */
 void USBH_USR_OverCurrentDetected(void) {
-	usb_hid_host_result = USB_HID_HOST_RESULT_ERROR;
+        usb_hid_host_result = USB_HID_HOST_RESULT_ERROR;
 }
 
 /**
@@ -264,25 +264,25 @@ void USBH_USR_OverCurrentDetected(void) {
 * @retval None
 */
 void USR_MOUSE_Init(void) {
-	static uint8_t firstInit = 1;
-	/* Mouse is connected and ready to use */
-	usb_hid_host_result = USB_HID_HOST_RESULT_MOUSE_CONNECTED;
+        static uint8_t firstInit = 1;
+        /* Mouse is connected and ready to use */
+        usb_hid_host_result = USB_HID_HOST_RESULT_MOUSE_CONNECTED;
 
-	if (firstInit) {
-		firstInit = 0;
+        if (firstInit) {
+                firstInit = 0;
 
 #if 0 // mice yet not used
-		/* Reset values */
-		usb_hid_host_mouse.event                    = 0;
-		usb_hid_host_mouse.absolute_x               = 0;
-		usb_hid_host_mouse.absolute_y               = 0;
-		usb_hid_host_mouse.diff_x                   = 0;
-		usb_hid_host_mouse.diff_y                   = 0;
-		usb_hid_host_mouse.left_button_pressed      = 0;
-		usb_hid_host_mouse.right_button_pressed     = 0;
-		usb_hid_host_mouse.middle_button_pressed    = 0;
+                /* Reset values */
+                usb_hid_host_mouse.event                    = 0;
+                usb_hid_host_mouse.absolute_x               = 0;
+                usb_hid_host_mouse.absolute_y               = 0;
+                usb_hid_host_mouse.diff_x                   = 0;
+                usb_hid_host_mouse.diff_y                   = 0;
+                usb_hid_host_mouse.left_button_pressed      = 0;
+                usb_hid_host_mouse.right_button_pressed     = 0;
+                usb_hid_host_mouse.middle_button_pressed    = 0;
 #endif
-	}
+        }
 }
 
 /**
@@ -294,71 +294,71 @@ void USR_MOUSE_Init(void) {
 void USR_MOUSE_ProcessData(HID_MOUSE_Data_TypeDef *data) {
 
 #if 0 // mice yet not used
-	static uint8_t mouseButtons[] = {0, 0, 0};
+        static uint8_t mouseButtons[] = {0, 0, 0};
     usb_hid_host_mouse.event = 1;
 
-	if (data->x != 0)
+        if (data->x != 0)
     {
-		usb_hid_host_mouse.diff_x       = (int8_t)data->x;
-		usb_hid_host_mouse.absolute_x   += (int8_t)data->x;
-	}
+                usb_hid_host_mouse.diff_x       = (int8_t)data->x;
+                usb_hid_host_mouse.absolute_x   += (int8_t)data->x;
+        }
 
-	if (data->y != 0)
-	{
-		usb_hid_host_mouse.diff_y       = (int8_t)data->y;
-		usb_hid_host_mouse.absolute_y   += (int8_t)data->y;
-	}
+        if (data->y != 0)
+        {
+                usb_hid_host_mouse.diff_y       = (int8_t)data->y;
+                usb_hid_host_mouse.absolute_y   += (int8_t)data->y;
+        }
 
-	if (data->button & 0x01)
+        if (data->button & 0x01)
     {
-		if (mouseButtons[0] == 0)
+                if (mouseButtons[0] == 0)
         {
-			mouseButtons[0] = 1;
-			usb_hid_host_mouse.left_button_pressed = 1;
-		}
-	}
-	else
+                        mouseButtons[0] = 1;
+                        usb_hid_host_mouse.left_button_pressed = 1;
+                }
+        }
+        else
     {
-		if (mouseButtons[0] == 1)
+                if (mouseButtons[0] == 1)
         {
-			mouseButtons[0] = 0;
-			usb_hid_host_mouse.left_button_pressed = 0;
-		}
-	}
+                        mouseButtons[0] = 0;
+                        usb_hid_host_mouse.left_button_pressed = 0;
+                }
+        }
 
-	if (data->button & 0x02)
+        if (data->button & 0x02)
     {
-		if (mouseButtons[1] == 0)
+                if (mouseButtons[1] == 0)
         {
-			mouseButtons[1] = 1;
-			usb_hid_host_mouse.right_button_pressed = 1;
-		}
-	}
-	else
+                        mouseButtons[1] = 1;
+                        usb_hid_host_mouse.right_button_pressed = 1;
+                }
+        }
+        else
     {
-		if (mouseButtons[1] == 1)
+                if (mouseButtons[1] == 1)
         {
-			mouseButtons[1] = 0;
-			usb_hid_host_mouse.right_button_pressed = 0;
-		}
-	}
+                        mouseButtons[1] = 0;
+                        usb_hid_host_mouse.right_button_pressed = 0;
+                }
+        }
 
-	if (data->button & 0x04)
+        if (data->button & 0x04)
     {
-		if (mouseButtons[2] == 0)
+                if (mouseButtons[2] == 0)
         {
-			mouseButtons[2] = 1;
-			usb_hid_host_mouse.middle_button_pressed = 1;
-		}
-	}
-	else
+                        mouseButtons[2] = 1;
+                        usb_hid_host_mouse.middle_button_pressed = 1;
+                }
+        }
+        else
     {
-		if (mouseButtons[2] == 1)
-		{
-			mouseButtons[2] = 0;
-			usb_hid_host_mouse.middle_button_pressed = 0;
-		}
-	}
+                if (mouseButtons[2] == 1)
+                {
+                        mouseButtons[2] = 0;
+                        usb_hid_host_mouse.middle_button_pressed = 0;
+                }
+        }
 #else
     (void) data; // fm
 #endif
@@ -371,8 +371,8 @@ void USR_MOUSE_ProcessData(HID_MOUSE_Data_TypeDef *data) {
 * @retval None
 */
 void USR_KEYBRD_Init(void) {
-	/* Keyboard is connected */
-	usb_hid_host_result = USB_HID_HOST_RESULT_KEYBOARD_CONNECTED;
+        /* Keyboard is connected */
+        usb_hid_host_result = USB_HID_HOST_RESULT_KEYBOARD_CONNECTED;
 }
 
 
@@ -384,7 +384,7 @@ void USR_KEYBRD_Init(void) {
 */
 void USR_KEYBRD_ProcessData(uint8_t data) {
     (void) data; // fm
-	/* Button has been pressed */
+        /* Button has been pressed */
 }
 
 /**
@@ -394,7 +394,7 @@ void USR_KEYBRD_ProcessData(uint8_t data) {
 * @retval None
 */
 void USBH_USR_DeInit(void) {
-	//usb_hid_host_result = TM_USB_HIDHOST_Result_Disconnected;
+        //usb_hid_host_result = TM_USB_HIDHOST_Result_Disconnected;
 }
 
 /**
