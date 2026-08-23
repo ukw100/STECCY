@@ -6784,7 +6784,7 @@ load_snapshot (void)
 
         if (reg_PC == 0x0000)
         {
-            uint16_t    additional_header_len;
+            uint16_t    additional_header_len = 0;
 
             snap_read_word (fp, &additional_header_len);        // 30+31 length of additional header following
 
@@ -6875,7 +6875,7 @@ load_snapshot (void)
         else
         {
             uint8_t     factor      = 0;
-            uint16_t    data_len;
+            uint16_t    data_len    = 0;
             uint8_t     page_no     = 0;
             uint16_t    pos;
 
