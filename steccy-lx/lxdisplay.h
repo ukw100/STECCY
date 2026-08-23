@@ -27,10 +27,20 @@
 #ifndef LXDISPLAY_H
 #define LXDISPLAY_H
 
-extern uint_fast8_t     z80_display_cached;
-extern unsigned int     zx_display_width;
-extern unsigned int     zx_display_height;
-extern void             z80_update_display (void);
-extern void             lxdisplay_init (unsigned int, unsigned int);
+#define COLOR_BLACK             0x00000000                                      // black
+#define COLOR_BLUE              0x000000F0                                      // blue
+#define COLOR_RED               0x00F00000                                      // red
+#define COLOR_MAGENTA           0x00F000F0                                      // magenta
+#define COLOR_GREEN             0x0000F000                                      // green
+#define COLOR_CYAN              0x0000F0F0                                      // cyan
+#define COLOR_YELLOW            0x00F0F000                                      // yellow
+#define COLOR_WHITE             0x00F0F0F0                                      // white
+#define COLOR_GRAY              0x00909090                                      // gray
+
+extern uint_fast8_t             z80_display_cached;
+extern unsigned int             zx_display_width;
+extern unsigned int             zx_display_height;
+extern void                     z80_update_display (void);
+extern void                     lxdisplay_init (unsigned int, unsigned int);
 
 #endif

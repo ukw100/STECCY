@@ -89,6 +89,8 @@ static uint8_t              kmatrix[ZX_KBD_ROWS] =                          // k
  *  Hi Lo     Dez       Value
  *  FE 7F     65151     xxxx xxx1   Turbo Mode off
  *  FE 7F     65151     xxxx xxx0   Turbo Mode on
+ *  FE 7F     65151     xxxx xx1x   ROM Hooks off
+ *  FE 7F     65151     xxxx xx0x   ROM Hooks on
  *
  *  Examples for STECCY STM32 I2C IO:
  *

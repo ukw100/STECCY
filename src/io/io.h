@@ -138,6 +138,7 @@ do                                                  \
 #define GPIO_RESET_BIT(port,pinmask)        do { (port)->BSRRH = (pinmask); } while (0)
 #define GPIO_SET_BIT(port,pinmask)          do { (port)->BSRRL = (pinmask); } while (0)
 #define GPIO_SET_VALUE(port,mask,value)     do { ((GPIO_TypeDefExt *) (port))->BSRR = ((mask) << 16) | (value); } while (0)
+#define GPIO_GET_BIT(port,pinmask)          (((port)->IDR & (pinmask)) ? Bit_SET : Bit_RESET)
 
 #elif defined (STM32F10X)
 
@@ -176,5 +177,6 @@ do                                                  \
 #define GPIO_RESET_BIT(port,pinmask)        do { (port)->BRR  = (pinmask); } while (0)
 #define GPIO_SET_BIT(port,pinmask)          do { (port)->BSRR = (pinmask); } while (0)
 #define GPIO_SET_VALUE(port,mask,value)     do { (port)->BSRR = ((mask) << 16) | (value); } while (0)
+#define GPIO_GET_BIT(port,pinmask)          (((port)->IDR & (pinmask)) ? Bit_SET : Bit_RESET)
 
 #endif

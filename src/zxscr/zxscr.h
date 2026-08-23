@@ -96,8 +96,11 @@ extern void                     zxscr_init_display (void);
 
 extern void                     zxscr_update_display (void);
 
-#ifdef STM32F4XX
+#if defined STM32F4XX || defined FRAMEBUFFER || defined X11
 extern void                     zxscr_update_status (void);
+#endif
+
+#if defined STM32F4XX
 extern void                     zxscr_set_display_flags (void);
 extern void                     zxscr_next_display_orientation (void);
 extern void                     zxscr_next_display_rgb_order (void);

@@ -84,23 +84,11 @@
 #define SUB_MENU_END_Y          (ZXSCR_TOP_OFFSET + ZX_SPECTRUM_BORDER_SIZE  + ZXSCR_ZOOM * ZX_SPECTRUM_DISPLAY_ROWS)
 #define SUB_MENU_X_OFFSET       16                                              // x position of first menu entry col
 
-#define STATUS_Y                (zx_display_height - 14)
-
 #define SUB_MENU_ENTRIES        22                                              // max number of visible entries in list
 #define MENU_START_Y_OFFSET     16                                              // y position of first menu entry
 #define MENU_STEP_Y             32                                              // y step for next line in menu
 #define MENU_LOAD_STEP_Y        16                                              // y step for next line in load menu
 #define MENU_SAVE_STEP_Y        16                                              // y step for next line in save menu
-
-#define COLOR_BLACK             0x00000000                                      // black
-#define COLOR_BLUE              0x000000F0                                      // blue
-#define COLOR_RED               0x00F00000                                      // red
-#define COLOR_MAGENTA           0x00F000F0                                      // magenta
-#define COLOR_GREEN             0x0000F000                                      // green
-#define COLOR_CYAN              0x0000F0F0                                      // cyan
-#define COLOR_YELLOW            0x00F0F000                                      // yellow
-#define COLOR_WHITE             0x00F0F0F0                                      // white
-#define COLOR_GRAY              0x00909090                                      // gray
 
 static const char *             autostart_entries[2] =
 {
@@ -885,6 +873,7 @@ menu_save (uint8_t is_snapshot)
     return fname;
 }
 
+#if 0
 /*-------------------------------------------------------------------------------------------------------------------------------------------
  * menu_update_status () - update status
  *-------------------------------------------------------------------------------------------------------------------------------------------
@@ -919,6 +908,7 @@ menu_update_status (void)
         draw_string ((unsigned char *) "128K", STATUS_Y, MAIN_MENU_END_X - 5 * 8, COLOR_RED, COLOR_BLACK);
     }
 }
+#endif
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
  * draw_main_menu () - draw main menu
@@ -951,8 +941,6 @@ draw_main_menu (uint_fast8_t activeidx, uint_fast8_t poke_file_active)
 
     draw_main_menu_entry (MENU_ENTRY_SNAPSHOT, "Snapshot", activeidx, ENTRY_TYPE_NONE, MENU_STEP_Y);
     draw_main_menu_entry (MENU_ENTRY_AUTOSTART, autostart_entries[z80_get_autostart()], activeidx, ENTRY_TYPE_NONE, MENU_STEP_Y);
-
-    menu_update_status ();  // fm: really?
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------

@@ -960,10 +960,10 @@ draw_main_menu (uint_fast8_t activeidx, uint_fast8_t poke_file_active)
     }
     else
     {
-        draw_main_menu_entry (MENU_ENTRY_SAVE, "SAVE", activeidx, ENTRY_TYPE_NONE, MENU_STEP_Y);
+        draw_main_menu_entry (MENU_ENTRY_SAVE, "Record", activeidx, ENTRY_TYPE_NONE, MENU_STEP_Y);
     }
 
-    draw_main_menu_entry (MENU_ENTRY_SNAPSHOT, "SNAPSHOT", activeidx, ENTRY_TYPE_NONE, MENU_STEP_Y);
+    draw_main_menu_entry (MENU_ENTRY_SNAPSHOT, "Snapshot", activeidx, ENTRY_TYPE_NONE, MENU_STEP_Y);
     draw_main_menu_entry (MENU_ENTRY_AUTOSTART, autostart_entries[z80_get_autostart()], activeidx, ENTRY_TYPE_NONE, MENU_STEP_Y);
 }
 

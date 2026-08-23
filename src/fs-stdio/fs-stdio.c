@@ -157,6 +157,7 @@ _open (char * path, int flags, ...)
         }
         default:
         {
+            errno = EINVAL;
             return -1;
         }
     }
@@ -417,7 +418,7 @@ _write (int fd, char * ptr, int len)
 int
 _lseek(int fd, int ptr, int whence)
 {
-    int     rtc;
+    int     rtc = -1;
 
     // printf ("lseek: fd=%d, ptr=%d whence=%d\n", fd, ptr, whence);
 
@@ -427,19 +428,47 @@ _lseek(int fd, int ptr, int whence)
 
         if (fd < FS_MAX_OPEN_FILES && (fs_fdno[fd].flags & FS_FDNO_FLAG_IS_OPEN))
         {
-            int     res = FR_OK;
-            FIL *   fp  = &(fs_fdno[fd].fil);
+            int     res     = FR_OK;
+            FIL *   fp      = &(fs_fdno[fd].fil);
+            int     newpos;
 
             switch (whence)
             {
-                case SEEK_SET:  res = f_lseek(fp, ptr);                rtc = 0;    break;
-                case SEEK_CUR:  res = f_lseek(fp, f_tell(fp) + ptr);   rtc = 0;    break;
-                case SEEK_END:  res = f_lseek(fp, f_size(fp) + ptr);   rtc = 0;    break;
+                case SEEK_SET:
+                {
+                    newpos = ptr;
+                    break;
+                }
+                case SEEK_CUR:
+                {
+                    newpos = f_tell(fp) + ptr;
+                    break;
+                }
+                case SEEK_END:
+                {
+                    newpos = f_size(fp) + ptr;
+                    break;
+                }
+                default:
+                {
+                    newpos = -1;
+                    errno = EINVAL;
+                    break;
+                }
             }
 
-            if (res != FR_OK)
+            if (newpos >= 0)
             {
-                fs_set_errno (res);
+                res = f_lseek (fp, newpos);
+
+                if (res == FR_OK)
+                {
+                    rtc = newpos;
+                }
+                else
+                {
+                    fs_set_errno (res);
+                }
             }
         }
         else

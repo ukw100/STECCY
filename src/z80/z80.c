@@ -351,8 +351,15 @@ static uint8_t          z80_regs2[N_REGS];                                  // s
  */
 static uint8_t          interrupt_mode = 0;                                 // current interrupt mode
 static uint8_t          reg_I;                                              // interrupt register
-static uint8_t          reg_R;                                              // refresh register, yet not used
+static uint8_t          reg_R;                                              // refresh register
 static uint16_t         reg_SP;                                             // stack pointer
+
+/*-------------------------------------------------------------------------------------------------------------------------------------------
+ * INC_REG_R () - increment refresh register R on every M1 (opcode fetch) cycle.
+ * Only the lower 7 bits are affected by the automatic hardware increment, bit 7 is preserved.
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+#define INC_REG_R()     do { reg_R = (reg_R & 0x80) | ((reg_R + 1) & 0x7F); } while (0)
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
  * Z80 register names - used by disassembler in debug mode
@@ -3781,14 +3788,34 @@ cmd_ld_i_a (void)
  *
  * Clock cycles: 9
  *
- * FLAGS: unaffected
+ * FLAGS:
+ *  C       unaffected
+ *  N       0
+ *  P/V     contains contents of IFF2
+ *  H       0
+ *  Z       affected as defined
+ *  S       affected as defined
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static INLINE void
 cmd_ld_a_r (void)
 {
     ADD_CLOCKCYCLES(9);
-    debug_printf ("LD   A,R (TODO)");
+    reg_A = reg_R;
+    set_flags_z_s (reg_A);
+    RES_FLAG_H();
+    RES_FLAG_N();
+
+    if (iff2)
+    {
+        SET_FLAG_PV();
+    }
+    else
+    {
+        RES_FLAG_PV();
+    }
+
+    debug_printf ("LD   A,R");
     reg_PC++;
 }
 
@@ -3804,7 +3831,8 @@ static INLINE void
 cmd_ld_r_a (void)
 {
     ADD_CLOCKCYCLES(9);
-    debug_printf ("LD   R,A (TODO)");
+    reg_R = reg_A;
+    debug_printf ("LD   R,A");
     reg_PC++;
 }
 
@@ -6042,6 +6070,7 @@ static INLINE void z80_bits (void)
     {
         reg_PC++;
         opcode = zx_ram_get_text(reg_PC);
+        INC_REG_R ();                                                       // 2nd M1 cycle of a plain CB-prefixed opcode
         sridx = opcode & 0x07;
         tridx = sridx;
     }
@@ -6083,6 +6112,7 @@ z80_extd (void)
     reg_PC++;
 
     opcode = zx_ram_get_text(reg_PC);
+    INC_REG_R ();                                                               // 2nd M1 cycle of an ED-prefixed opcode
 
     switch (opcode)
     {
@@ -6189,6 +6219,8 @@ z80_reset (void)
     reg_SP                  = 0x0000;
     reg_PC                  = 0x0000;
     cur_PC                  = 0x0000;
+    reg_I                   = 0x00;
+    reg_R                   = 0x00;
     iff1                    = 0;
     ixflags                 = 0;
     iyflags                 = 0;
@@ -6255,12 +6287,7 @@ z80_next_turbo_mode (void)
     }
 
     z80_settings.rom_hooks = z80_settings.turbo_mode;
-
-#if defined STM32F4XX
-        zxscr_update_status ();
-#elif defined unix
-        menu_update_status ();
-#endif
+    zxscr_update_status ();
 }
 
 void
@@ -6269,11 +6296,7 @@ z80_set_turbo_mode (uint_fast8_t active)
     if (z80_settings.turbo_mode != active)
     {
         z80_settings.turbo_mode = active;
-#if defined STM32F4XX
         zxscr_update_status ();
-#elif defined unix
-        menu_update_status ();
-#endif
     }
 }
 
@@ -6289,11 +6312,7 @@ z80_set_rom_hooks (uint_fast8_t active)
     if (z80_settings.rom_hooks != active)
     {
         z80_settings.rom_hooks = active;
-#if defined STM32F4XX
         zxscr_update_status ();
-#elif defined unix
-        menu_update_status ();
-#endif
     }
 }
 
@@ -6402,11 +6421,7 @@ load_rom (void)
             z80_romsize++;
         }
 
-#if defined STM32F4XX
         zxscr_update_status ();
-#elif defined unix
-        menu_update_status ();
-#endif
 
         debug_printf ("ROM size: %04Xh\n", z80_romsize);
         fclose (fp);
@@ -7094,7 +7109,7 @@ tape_prepare_load (uint8_t use_regs2)
                 }
 
                 rtc = tape_load (fname_load_buf, tape_load_format, base_addr, maxlen, load, load_data);
-#ifdef SSD1963
+#if TFT_WIDTH == 800
                 menu_redraw (poke_file_active);                                 // actualize menu entry "Poke"
 #endif
             }
@@ -7834,13 +7849,9 @@ z80 (void)
             if (! z80_focus)
             {
                 menu (poke_file_active);
-#ifdef SSD1963
                 zxscr_update_status ();
-#endif
                 z80_focus = TRUE;
-#ifdef ILI9341
-                zxscr_display_cached = 0;                                          // redraw ZX screen
-#endif
+                zxscr_force_update = 1;                                         // redraw ZX screen
             }
 #endif
 
@@ -7871,6 +7882,7 @@ z80 (void)
         }
 
         opcode = zx_ram_get_text (reg_PC);
+        INC_REG_R ();                                                       // M1 cycle: refresh register is incremented on every opcode fetch
 
         if (hooks_active)
         {
@@ -8382,6 +8394,7 @@ zx_spectrum (void)
     load_rom ();
     zxio_reset ();
     menu_init ();
+    zxscr_update_status ();
     z80 ();
 }
 

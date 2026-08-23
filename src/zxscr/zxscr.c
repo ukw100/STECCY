@@ -39,6 +39,9 @@ static MyWidget *                   myw;
 #include "tft.h"
 #include "font.h"
 #include "wii-gamepad.h"
+#elif defined FRAMEBUFFER || defined X11
+#include "lxdisplay.h"
+#include "lxfont.h"
 #endif
 
 #ifdef QT_CORE_LIB
@@ -47,6 +50,11 @@ volatile uint8_t            attr_ram_blocked        = 0;                    // f
 volatile uint8_t            video_ram_changed       = 1;                    // flag: video ram changed
 #else
 uint8_t                     video_ram_changed       = 1;                    // flag: video ram changed
+
+#if defined FRAMEBUFFER || defined X11
+#define STATUS_Y            (zx_display_height - 14)
+#define STATUS_END_X        (zx_display_width - 1)
+#endif
 #endif
 
 /*------------------------------------------------------------------------------------------------------------------------
@@ -515,8 +523,6 @@ zxscr_update_status (void)
 
 #elif TFT_WIDTH == 320
 
-uint_fast8_t                        zxscr_display_cached = 0;
-
 /*------------------------------------------------------------------------------------------------------------------------
  * zxscr_update_display - update display - ILI9341 version
  *
@@ -544,11 +550,6 @@ zxscr_update_display (void)
     uint8_t         ink;
     uint8_t         paper;
 
-    if (zxscr_force_update)
-    {
-        zxscr_display_cached = 0;
-    }
-
     counter++;
 
     if (counter == 16)                                                                      // change every 16/25 = 32/50 seconds bg and fg
@@ -557,7 +558,7 @@ zxscr_update_display (void)
         counter = 0;
     }
 
-    if (! zxscr_display_cached || last_zx_border_color != zx_border_color)
+    if (zxscr_force_update || last_zx_border_color != zx_border_color)
     {
         uint16_t        x;
         uint16_t        y;
@@ -614,7 +615,7 @@ zxscr_update_display (void)
             value   = zx_ram_get_screen_8(addr);
             attr    = zx_ram_get_screen_8(attr_addr);
 
-            if (zxscr_display_cached &&                                                     // ram initialized?
+            if (! zxscr_force_update &&                                                     // ram initialized?
                 value == shadow_display[addr - ZX_SPECTRUM_DISPLAY_START_ADDRESS] &&        // value not changed?
                 attr  == shadow_attr[attr_addr - ZX_SPECTRUM_ATTRIBUTES_START_ADDR])        // attr not changed?
             {
@@ -672,7 +673,6 @@ zxscr_update_display (void)
     }
 
     memcpy (shadow_attr,  zx_ram_screen_addr(ZX_SPECTRUM_ATTRIBUTES_START_ADDR), 768);
-    zxscr_display_cached = 1;
     zxscr_force_update = 0;
     video_ram_changed = 0;
 }
@@ -746,6 +746,43 @@ zxscr_update_status (void)
 #  error only TFT_WIDTH == 320 or TFT_WIDTH == 800 supported
 #endif
 
+#elif defined FRAMEBUFFER || defined X11
+
+/*-------------------------------------------------------------------------------------------------------------------------------------------
+ * zxscr_update_status () - update status
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+void
+zxscr_update_status (void)
+{
+    if (z80_get_turbo_mode ())
+    {
+        draw_string ((unsigned char *) "TURBO", STATUS_Y, STATUS_END_X - 19 * 8, COLOR_RED, COLOR_BLACK);
+    }
+    else
+    {
+        draw_string ((unsigned char *) "     ", STATUS_Y, STATUS_END_X - 19 * 8, COLOR_RED, COLOR_BLACK);
+    }
+
+    if (z80_get_rom_hooks ())
+    {
+        draw_string ((unsigned char *) "HOOKS", STATUS_Y, STATUS_END_X - 12 * 8, COLOR_RED, COLOR_BLACK);
+    }
+    else
+    {
+        draw_string ((unsigned char *) "     ", STATUS_Y, STATUS_END_X - 12 * 8, COLOR_RED, COLOR_BLACK);
+    }
+
+    if (z80_romsize == 0x4000)
+    {
+        draw_string ((unsigned char *) " 48K", STATUS_Y, STATUS_END_X - 5 * 8, COLOR_RED, COLOR_BLACK);
+    }
+    else
+    {
+        draw_string ((unsigned char *) "128K", STATUS_Y, STATUS_END_X - 5 * 8, COLOR_RED, COLOR_BLACK);
+    }
+}
+
 #endif // QT_CORE_LIB
 
 /*------------------------------------------------------------------------------------------------------------------------
@@ -806,7 +843,7 @@ zxscr_set_display_flags (void)
             break;
     }
     ili9341_set_flags (flags);
-    zxscr_display_cached = 0;                                              // redraw screen content, ILI9341 does it not by itself
+    zxscr_force_update = 1;                                             // redraw screen content, ILI9341 does it not by itself
 #else
 #  error Display driver not defined. Use -DSSD1963 or -DILI9341
 #endif
