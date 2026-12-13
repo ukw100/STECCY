@@ -535,23 +535,23 @@ A cleaner solution would be to use 2 additional diodes to compensate for the BE-
 
 Many of the ZX Spectrum games are now public domain. Information about copyrights can be found here: [ARCHIVE - COPYRIGHTS AND DISTRIBUTION PERMISSIONS](https://www.worldofspectrum.org/permits/). If in doubt: If you own the original game in the form of a compact cassette, you are on the safe side.
 
-In general, [World of Spectrum](https://www.worldofspectrum.org/) and [Spectrum Computing](https://spectrumcomputing.co.uk/) are the places to go for general information about the ZX-Spectrum or to download programmes/games. The archive provides access to text adventures, utilities and over 10,000 games for the ZX-Spectrum. Please pay attention to copyrights!
+In general, [Classic World of Spectrum](https://worldofspectrum.net/) (preferred), [World of Spectrum](https://www.worldofspectrum.org/) and [Spectrum Computing](https://spectrumcomputing.co.uk/) are the places to go for general information about the ZX-Spectrum or to download programmes/games. The archive provides access to text adventures, utilities and over 10,000 games for the ZX-Spectrum. Please pay attention to copyrights!
 
 The following popular games, among many others, have been successfully tested under STECCY and run flawlessly:
 
-- [Manic Miner](https://worldofspectrum.org/archive/software/games/manic-miner-bug-byte-software-ltd)
-- [Jet Set Willy II](https://worldofspectrum.org/archive/software/games/jet-set-willy-ii-software-projects-ltd)
-- [Bubble Bobble (use TAP!)](https://worldofspectrum.org/archive/software/games/bubble-bobble-firebird-software-ltd)
-- [Chuckie Egg](https://worldofspectrum.org/archive/software/games/chuckie-egg-anf-software)
-- [Pac-Man](https://worldofspectrum.org/archive/software/games/pac-man-atarisoft)
-- [Jetpac](https://worldofspectrum.org/archive/software/games/jetpac-ultimate-play-the-game)
-- [Space Rider](https://spectrumcomputing.co.uk/entry/4680/ZX-Spectrum/Space_Rider_Jet_Pack_Co)
-- [Hocace goes Skiing](https://worldofspectrum.org/archive/software/games/horace-goes-skiing-sinclair-research-ltd)
-- [Lode Runner](https://worldofspectrum.org/archive/software/games/lode-runner-software-projects-ltd)
-- [Booty](https://spectrumcomputing.co.uk/index.php?cat=96&id=633)
-- [The Hobbit](https://worldofspectrum.org/archive/software/text-adventures/the-hobbit-melbourne-house)
+- [Manic Miner](https://worldofspectrum.net/item/0003012/) (also: [worldofspectrum.org](https://worldofspectrum.org/archive/software/games/manic-miner-bug-byte-software-ltd))
+- [Jet Set Willy II](https://worldofspectrum.net/item/0002595/) (also: [worldofspectrum.org](https://worldofspectrum.org/archive/software/games/jet-set-willy-ii-software-projects-ltd))
+- [Bubble Bobble (use TAP!)](https://worldofspectrum.net/item/0000722/) (also: [worldofspectrum.org](https://worldofspectrum.org/archive/software/games/bubble-bobble-firebird-software-ltd))
+- [Chuckie Egg](https://worldofspectrum.net/item/0000958/) (also: [worldofspectrum.org](https://worldofspectrum.org/archive/software/games/chuckie-egg-anf-software))
+- [Pac-Man](https://worldofspectrum.net/item/0003581/) (also: [worldofspectrum.org](https://worldofspectrum.org/archive/software/games/pac-man-atarisoft))
+- [Jetpac](https://worldofspectrum.net/item/0009362/) (also: [worldofspectrum.org](https://worldofspectrum.org/archive/software/games/jetpac-ultimate-play-the-game))
+- [Space Rider](https://worldofspectrum.net/item/0004680/) (also: [Spectrum Computing](https://spectrumcomputing.co.uk/entry/4680/ZX-Spectrum/Space_Rider_Jet_Pack_Co))
+- [Horace goes Skiing](https://worldofspectrum.net/item/0002351/) (also: [worldofspectrum.org](https://worldofspectrum.org/archive/software/games/horace-goes-skiing-sinclair-research-ltd))
+- [Lode Runner](https://worldofspectrum.net/item/0002912/) (also: [worldofspectrum.org](https://worldofspectrum.org/archive/software/games/lode-runner-software-projects-ltd))
+- [Booty](https://worldofspectrum.net/item/0000633/) (also: [Spectrum Computing](https://spectrumcomputing.co.uk/index.php?cat=96&id=633))
+- [The Hobbit](https://worldofspectrum.net/item/0006440/) (also: [worldofspectrum.org](https://worldofspectrum.org/archive/software/text-adventures/the-hobbit-melbourne-house))
 
-The links refer to the game description in the archive. There, under "Files", you will find the TZX and TAP files.
+The game names link to the game description on [Classic World of Spectrum](https://worldofspectrum.net/), the preferred source. There, under "Downloads", you will find the TZX and TAP files. An alphabetical list of all games is available in its [games archive](https://worldofspectrum.net/archive/games/).
 
 If you are looking for a specific game on [World of Spectrum](https://www.worldofspectrum.org/), it is best to use the search in the "Infoseek" submenu. The hits again refer to the archive. Searching the archive itself is much more tedious given the amount of data. 
 
