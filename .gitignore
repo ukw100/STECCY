@@ -1,2 +1,14 @@
-build-steccy-*/
-steccy-qt/steccy.pro.user
+obj/
+*.depend
+*.elay
+bin/*/*.elf
+bin/*/*.map
+steccy-lx/fb-obj/
+steccy-lx/x11-obj/
+steccy-lx/steccy
+steccy-lx/xsteccy
+steccy-sdl/obj/
+steccy-sdl/steccy
+steccy-sdl/steccy.exe
+steccy-sdl/SDL2.dll
+steccy-sdl/*.rom

@@ -109,6 +109,7 @@ extern WII_DATA                             wii_data;
 
 extern uint_fast8_t                         wii_start_transmission (void);
 extern uint_fast8_t                         wii_finished_transmission (void);
+extern void                                wii_abort_transmission (void);
 extern uint_fast8_t                         wii_init (void);
 
 #endif // WII_GAMEPAD_H

@@ -382,7 +382,7 @@ tap_read_block_data (FILE * fp, uint16_t base_addr, uint16_t maxlen, uint8_t loa
     uint8_t         flag;
     uint8_t         dummy;
     uint16_t        addr;
-    uint16_t        idx;
+    uint32_t        idx;                                                            // len can be up to 24 bit (TZX block 0x11)
     uint8_t         chksum;
     uint8_t         rtc = 1;
 
@@ -394,6 +394,11 @@ tap_read_block_data (FILE * fp, uint16_t base_addr, uint16_t maxlen, uint8_t loa
         fprintf (stderr, "tzx_read_block_tap: unexpected EOF\n");
         fflush (stderr);
 #endif
+        return 0;
+    }
+
+    if (len < 2)                                                    // block too short: flag and checksum are missing
+    {
         return 0;
     }
 
@@ -719,7 +724,7 @@ tzx_read_block_14 (FILE * fp)
     uint32_t        len;
     uint8_t         used_bits;
     uint16_t        pause;
-    uint16_t        idx;
+    uint32_t        idx;                                                // len is a 24 bit value
     uint8_t         dummy;
 
     if (! tzx_get_word (fp, &pause0))
@@ -812,7 +817,7 @@ tzx_read_block_20 (FILE * fp)
         return 0;
     }
     printf ("pause = %d\n", pause);
-    return 1;
+    return 0;                                                   // return failure to force read of next block
 }
 
 /*------------------------------------------------------------------------------------------------------------------------
@@ -842,7 +847,7 @@ tzx_read_block_21 (FILE * fp)
         putchar (ch);
     }
     putchar ('\n');
-    return 1;
+    return 0;                                                   // return failure to force read of next block
 }
 
 /*------------------------------------------------------------------------------------------------------------------------
@@ -852,7 +857,7 @@ tzx_read_block_21 (FILE * fp)
 static uint8_t
 tzx_read_block_22 (void)
 {
-    return 1;
+    return 0;                                                   // return failure to force read of next block
 }
 
 /*------------------------------------------------------------------------------------------------------------------------
@@ -993,6 +998,98 @@ tzx_read_block_32 (FILE * fp)
 }
 
 /*------------------------------------------------------------------------------------------------------------------------
+ * tzx_skip_bytes() - skip n bytes of TZX file
+ *------------------------------------------------------------------------------------------------------------------------
+ */
+static uint8_t
+tzx_skip_bytes (FILE * fp, uint32_t n)
+{
+    uint8_t     dummy;
+
+    while (n--)
+    {
+        if (! tzx_get_byte (fp, &dummy))
+        {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+/*------------------------------------------------------------------------------------------------------------------------
+ * tzx_skip_block() - skip blocks we don't need: 0x13, 0x15, 0x2A, 0x2B, 0x31, 0x33, 0x35
+ *
+ * Always returns 0 to force read of next block.
+ *------------------------------------------------------------------------------------------------------------------------
+ */
+static uint8_t
+tzx_skip_block (FILE * fp, uint8_t block_id)
+{
+    uint8_t     b;
+    uint32_t    len;
+
+    switch (block_id)
+    {
+        case 0x13:                                                  // Pulse sequence: N, then N words
+        {
+            if (tzx_get_byte (fp, &b))
+            {
+                tzx_skip_bytes (fp, 2 * (uint32_t) b);
+            }
+            break;
+        }
+        case 0x15:                                                  // Direct recording: 2 + 2 + 1 bytes, 3 byte length, data
+        {
+            if (tzx_skip_bytes (fp, 5) && tzx_get_triple (fp, &len))
+            {
+                tzx_skip_bytes (fp, len);
+            }
+            break;
+        }
+        case 0x2A:                                                  // Stop the tape if in 48K mode: 4 byte length (0)
+        {
+            tzx_skip_bytes (fp, 4);
+            break;
+        }
+        case 0x2B:                                                  // Set signal level: 4 byte length (1), 1 byte level
+        {
+            tzx_skip_bytes (fp, 5);
+            break;
+        }
+        case 0x31:                                                  // Message block: 1 byte time, 1 byte length, text
+        {
+            if (tzx_skip_bytes (fp, 1) && tzx_get_byte (fp, &b))
+            {
+                tzx_skip_bytes (fp, b);
+            }
+            break;
+        }
+        case 0x33:                                                  // Hardware type: N, then N * 3 bytes
+        {
+            if (tzx_get_byte (fp, &b))
+            {
+                tzx_skip_bytes (fp, 3 * (uint32_t) b);
+            }
+            break;
+        }
+        case 0x35:                                                  // Custom info: 10 byte id, 4 byte length, data
+        {
+            uint32_t    lo;
+
+            if (tzx_skip_bytes (fp, 10) && tzx_get_triple (fp, &lo) && tzx_get_byte (fp, &b))
+            {
+                len = lo | ((uint32_t) b << 24);
+                tzx_skip_bytes (fp, len);
+            }
+            break;
+        }
+    }
+
+    return 0;
+}
+
+/*------------------------------------------------------------------------------------------------------------------------
  * tzx_write_block_10() - write block 10 of TZX file
  *------------------------------------------------------------------------------------------------------------------------
  */
@@ -1124,6 +1221,17 @@ tape_load (const char * fname, uint8_t tape_format, uint16_t base_addr, uint16_t
                     case 0x22:
                     {
                         rtc = tzx_read_block_22 ();
+                        break;
+                    }
+                    case 0x13:                                                      // blocks we skip
+                    case 0x15:
+                    case 0x2A:
+                    case 0x2B:
+                    case 0x31:
+                    case 0x33:
+                    case 0x35:
+                    {
+                        rtc = tzx_skip_block (tape_load_fp, (uint8_t) ch);
                         break;
                     }
                     case 0x30:                                                      // text description

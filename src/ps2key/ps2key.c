@@ -72,13 +72,14 @@
 #define PS2KEY_DATA_GPIO_CLK            RCC_AHB1Periph_GPIOB
 
 #define PS2KEY_FRAME_LEN                11
+#define PS2KEY_FRAME_TIMEOUT            50                                                      // 50 * 20 usec = 1 msec: max. time between two clock edges of a frame
 
 #define PS2KEY_CMD_EXTEND               0xE0
 #define PS2KEY_CMD_BREAK                0xF0
 #define PS2KEY_CMD_SHIFT                0x12
 
 static uint_fast8_t                     ps2key_mode     = PS2KEY_CALLBACK_MODE;
-uint_fast16_t                           ps2key_scancode = 0x0000;
+volatile uint_fast16_t                  ps2key_scancode = 0x0000;
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
  * extint_5to9_init () - initialize external interrupt
@@ -135,14 +136,23 @@ uint_fast16_t
 ps2key_getscancode (void)
 {
     uint_fast16_t   rtc;
+    uint32_t        primask;
 
     if (z80_settings.keyboard & KEYBOARD_ZX)
     {
         zxkbd_emulate_ps2keys ();
     }
 
+    primask = __get_PRIMASK ();                                                             // read and clear must not be interrupted by ps2key_isr ()
+    __disable_irq ();
     rtc = ps2key_scancode;
     ps2key_scancode = 0x0000;
+
+    if (! primask)
+    {
+        __enable_irq ();
+    }
+
     return rtc;
 }
 
@@ -206,17 +216,58 @@ ps2key_isr (void)
 {
     static uint8_t  bitpos      = 0;
     static uint8_t  scancode    = 0;
+    static uint8_t  ones        = 0;                                                        // number of data bits and parity bit set to 1
+    static uint8_t  frame_error = 0;
+    static uint32_t last_edge   = 0;
+    uint32_t        now         = uptime;
     uint8_t         value;
+
+    if (bitpos > 0 && (uint32_t) (now - last_edge) > PS2KEY_FRAME_TIMEOUT)                  // lost a clock edge: resync to start of next frame
+    {
+        bitpos      = 0;
+        scancode    = 0;
+        ones        = 0;
+        frame_error = 0;
+    }
+
+    last_edge = now;
 
     value = GPIO_ReadInputDataBit(PS2KEY_DATA_GPIO_PORT, PS2KEY_DATA_PIN);
 
-    if ((bitpos > 0) && (bitpos < 9))
+    if (bitpos == 0)                                                                        // start bit, must be 0
+    {
+        if (value == Bit_SET)
+        {
+            frame_error = 1;
+        }
+    }
+    else if (bitpos < 9)                                                                    // 8 data bits, LSB first
     {
         scancode >>= 1;
 
         if (value == Bit_SET)
         {
             scancode |= 0x80;
+            ones++;
+        }
+    }
+    else if (bitpos == 9)                                                                   // parity bit: odd parity
+    {
+        if (value == Bit_SET)
+        {
+            ones++;
+        }
+
+        if (! (ones & 0x01))
+        {
+            frame_error = 1;
+        }
+    }
+    else                                                                                    // stop bit, must be 1
+    {
+        if (value != Bit_SET)
+        {
+            frame_error = 1;
         }
     }
 
@@ -224,9 +275,15 @@ ps2key_isr (void)
 
     if (bitpos >= PS2KEY_FRAME_LEN)
     {
-        bitpos = 0;
-        ps2key_set_scancode8 (scancode);
-        scancode = 0;
+        if (! frame_error)
+        {
+            ps2key_set_scancode8 (scancode);
+        }
+
+        bitpos      = 0;
+        scancode    = 0;
+        ones        = 0;
+        frame_error = 0;
     }
 }
 

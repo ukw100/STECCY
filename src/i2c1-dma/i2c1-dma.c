@@ -79,6 +79,9 @@
 #define I2C_RX_DMA_STREAM_ISR       DMA1_Stream0_IRQHandler         // IRQ handler stram 0
 #define I2C_RX_DMA_STREAM_IRQ_TC    DMA_IT_TCIF0                    // transfer complete interrupt DMA1, Stream 0
 
+#define I2C_TX_DMA_ALL_FLAGS        (DMA_FLAG_TCIF6 | DMA_FLAG_HTIF6 | DMA_FLAG_TEIF6 | DMA_FLAG_DMEIF6 | DMA_FLAG_FEIF6)
+#define I2C_RX_DMA_ALL_FLAGS        (DMA_FLAG_TCIF0 | DMA_FLAG_HTIF0 | DMA_FLAG_TEIF0 | DMA_FLAG_DMEIF0 | DMA_FLAG_FEIF0)
+
 #define I2C_CHANNEL_EV_ISR          I2C1_EV_IRQHandler
 
 static volatile uint_fast8_t        i2c1_slave_addr;
@@ -557,6 +560,24 @@ i2c1_handle_timeout (void)
 
     I2C_DeInit (I2C_CHANNEL);
     i2c1_init_i2c ();
+}
+
+/*-------------------------------------------------------------------------------------------------------------------------------------------
+ * i2c1_dma_abort() - abort a hanging DMA transfer (e.g. slave removed), reset I2C peripheral, set state to idle
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+void
+i2c1_dma_abort (void)
+{
+    i2c1_dma_state = I2C1_DMA_STATE_IDLE;
+
+    DMA_Cmd (I2C_TX_DMA_STREAM, DISABLE);
+    DMA_Cmd (I2C_RX_DMA_STREAM, DISABLE);
+    DMA_ClearFlag (I2C_TX_DMA_STREAM, I2C_TX_DMA_ALL_FLAGS);
+    DMA_ClearFlag (I2C_RX_DMA_STREAM, I2C_RX_DMA_ALL_FLAGS);
+
+    i2c1_handle_timeout ();                                         // STOP, software reset, re-init I2C
+    I2C_DMACmd (I2C_CHANNEL, ENABLE);                               // I2C_DeInit() cleared DMAEN
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------

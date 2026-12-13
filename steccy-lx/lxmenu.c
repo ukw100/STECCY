@@ -400,6 +400,11 @@ menu_handle_sub_menu (FILE * poke_fp)
             {
                 uint_fast8_t newitem = activeitem + SUB_MENU_ENTRIES;
 
+                if (n_subentries == 0)                                                  // empty list: nothing to do
+                {
+                    break;
+                }
+
                 if (newitem >= n_subentries)
                 {
                     newitem = n_subentries - 1;
@@ -409,7 +414,11 @@ menu_handle_sub_menu (FILE * poke_fp)
                 {
                     offsetidx += newitem - activeitem;
 
-                    if (offsetidx > n_subentries - SUB_MENU_ENTRIES)
+                    if (n_subentries <= SUB_MENU_ENTRIES)                               // whole list fits on screen
+                    {
+                        offsetidx = 0;
+                    }
+                    else if (offsetidx > n_subentries - SUB_MENU_ENTRIES)
                     {
                         offsetidx = n_subentries - SUB_MENU_ENTRIES;
                     }
@@ -471,8 +480,11 @@ menu_handle_sub_menu (FILE * poke_fp)
             case SCANCODE_SPACE:
             {
                 // printf ("activeitem = %d\r\n", activeitem);
-                entry_idx = activeitem;
-                do_break = 1;
+                if (n_subentries > 0)                                                   // empty list: nothing to select
+                {
+                    entry_idx = activeitem;
+                    do_break = 1;
+                }
                 break;
             }
         }
@@ -749,7 +761,7 @@ draw_input_fname_field (uint32_t x, uint32_t y, char * fname_buf)
 static char *
 menu_save (uint8_t is_snapshot)
 {
-    static char     fname_buf[MAX_FNAME_INPUT_LEN + 1];                                     // static, is return value!
+    static char     fname_buf[MAX_FNAME_INPUT_LEN + 4 + 1];                                 // static, is return value! +4: ".z80" / ".tzx"
     uint_fast8_t    do_break    = 0;
     uint32_t        scancode;
     uint_fast8_t    len;

@@ -27,23 +27,55 @@
 #include <stdint.h>
 #include "delay.h"
 
-static uint_fast8_t         resolution  = DELAY_DEFAULT_RESOLUTION;             // resolution in usec, see delay.h for default
-static uint32_t             msec_factor = 1000 / DELAY_DEFAULT_RESOLUTION;      // factor for msec delays
-
-volatile uint32_t           delay_counter;                                      // counts down in units of resolution, see above
-
-void SysTick_Handler(void);                                                     // keep compiler happy
-
 /*-------------------------------------------------------------------------------------------------------------------------------------------
- * SysTick_Handler() - decrement delay_counter
+ * The delay functions use the DWT cycle counter of the Cortex-M core instead of a periodic SysTick interrupt:
+ *
+ *  - no interrupt load (a SysTick every 5 usec cost several percent of the CPU time of the Z80 emulation)
+ *  - can be used in interrupt service routines, too, and by several contexts at the same time (no shared counter)
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
-void
-SysTick_Handler(void)
+/*-------------------------------------------------------------------------------------------------------------------------------------------
+ * DWT (Data Watchpoint and Trace) registers of Cortex-M3/M4 - not defined in the CMSIS version used here
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+#define DELAY_DWT_CTRL              (*((volatile uint32_t *) 0xE0001000))               // DWT control register
+#define DELAY_DWT_CYCCNT            (*((volatile uint32_t *) 0xE0001004))               // DWT cycle counter register
+#define DELAY_DWT_CYCCNTENA         (1UL << 0)                                          // enable cycle counter
+
+static uint32_t             cycles_per_usec = 168;                              // CPU cycles per usec, set by delay_init()
+static uint32_t             cycles_per_msec = 168000;                           // CPU cycles per msec, set by delay_init()
+
+/*-------------------------------------------------------------------------------------------------------------------------------------------
+ * delay_enable_cycle_counter() - enable DWT cycle counter
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+static void
+delay_enable_cycle_counter (void)
 {
-    if (delay_counter > 0)
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;                             // enable trace and debug blocks
+    DELAY_DWT_CYCCNT = 0;
+    DELAY_DWT_CTRL |= DELAY_DWT_CYCCNTENA;                                        // enable cycle counter
+}
+
+/*-------------------------------------------------------------------------------------------------------------------------------------------
+ * delay_cycles() - busy wait for n CPU cycles (n must be < 2^31), wrap around safe
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+static void
+delay_cycles (uint32_t cycles)
+{
+    uint32_t    start;
+
+    if (! (DELAY_DWT_CTRL & DELAY_DWT_CYCCNTENA))                                 // delay_init() not called yet
     {
-        delay_counter--;
+        delay_enable_cycle_counter ();
+    }
+
+    start = DELAY_DWT_CYCCNT;
+
+    while ((uint32_t) (DELAY_DWT_CYCCNT - start) < cycles)
+    {
+        ;
     }
 }
 
@@ -54,19 +86,13 @@ SysTick_Handler(void)
 void
 delay_usec (uint32_t usec)
 {
-    if (resolution == DELAY_RESOLUTION_1_US)
+    while (usec > 1000)                                                         // avoid overflow of 32 bit cycle value
     {
-        delay_counter = usec + 1;                                                // +1: next tick can occur within 0..1 usec
-    }
-    else
-    {
-        delay_counter = usec / resolution + 1;                                   // see above
+        delay_cycles (cycles_per_msec);
+        usec -= 1000;
     }
 
-    while (delay_counter != 0)
-    {
-        ;
-    }
+    delay_cycles (usec * cycles_per_usec);
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
@@ -76,16 +102,14 @@ delay_usec (uint32_t usec)
 void
 delay_msec (uint32_t msec)
 {
-    delay_counter = msec * msec_factor;
-
-    while (delay_counter != 0)
+    while (msec--)
     {
-        ;
+        delay_cycles (cycles_per_msec);
     }
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
- * delay_msec() - delay n seconds (sec)
+ * delay_sec() - delay n seconds (sec)
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 void
@@ -99,21 +123,16 @@ delay_sec (uint32_t sec)
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
  * delay_init() - init delay functions
+ *
+ * The parameter (resolution) is not used anymore, it is only kept for compatibility. Call after SystemCoreClockUpdate().
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 void
 delay_init (uint_fast8_t res)
 {
-    uint32_t    divider;
+    (void) res;
 
-    if (res == 0)
-    {
-        res = DELAY_RESOLUTION_100_US;                          // default is resolution of 100us
-    }
-
-    divider         = 1000000 / res;
-    msec_factor     = 1000 / res;
-
-    SysTick_Config (SystemCoreClock / divider);
-    resolution = res;
+    cycles_per_usec = SystemCoreClock / 1000000;
+    cycles_per_msec = SystemCoreClock / 1000;
+    delay_enable_cycle_counter ();
 }

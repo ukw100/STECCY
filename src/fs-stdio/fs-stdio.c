@@ -360,7 +360,7 @@ _write (int fd, char * ptr, int len)
     {
         fd -= 3;
 
-        if (fd < FS_MAX_OPEN_FILES && (fs_fdno[fd].flags & FS_FDNO_FLAG_IS_OPEN))
+        if (fd >= 0 && fd < FS_MAX_OPEN_FILES && (fs_fdno[fd].flags & FS_FDNO_FLAG_IS_OPEN))
         {
             FIL *       fp = &(fs_fdno[fd].fil);
             FRESULT     res;

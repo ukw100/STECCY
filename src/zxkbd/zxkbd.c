@@ -151,8 +151,7 @@ zxkbd_init (void)
 static void
 zxkbd_set_row (uint8_t addr)
 {
-    GPIOC->BSRRH = 0x00FF;                                  // reset lower 8 bits
-    GPIOC->BSRRL = addr;                                    // set lower 8 bits corresponding to addr
+    GPIO_SET_VALUE (GPIOC, (uint32_t) (uint8_t) ~addr, addr);       // one atomic write to BSRR: reset the selected row line, set all others
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
@@ -349,7 +348,7 @@ zxkbd_emulate_ps2keys (void)
     {
         for (row = 0; row < ZX_KBD_ROWS; row++)
         {
-            if (zxkbd_inv_matrix[row] != 0)
+            if (zxkbd_inv_matrix[row] != 0 || last_zxkbd_inv_matrix[row] != 0)      // pressed now, or released just now
             {
                 for (col = 0; col < ZX_KBD_COLS; col++)
                 {

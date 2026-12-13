@@ -752,13 +752,6 @@ lxmapkey (unsigned int scancode)
                 key[kidx++] = MATRIX_KEY_R_IDX;
                 break;
             }
-#if 0 // TODO
-            case SCANCODE_PAUSE:
-            {
-                z80_pause ();
-                break;
-            }
-#endif
         }
     }
 }
@@ -778,6 +771,10 @@ lxkeypress (unsigned int scancode)
     {
         lxmapkey_enable_menu ();
         z80_leave_focus ();
+    }
+    else if (scancode == SCANCODE_PAUSE)                                                // pause (toggle)
+    {
+        z80_pause ();
     }
     else if (scancode == SCANCODE_F3)                                                   // turbo mode
     {

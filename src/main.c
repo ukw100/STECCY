@@ -16,7 +16,7 @@
  *      AHB clock:          168 MHz (AHB  Prescaler = 1)
  *      APB1 clock:          42 MHz (APB1 Prescaler = 4)
  *      APB2 clock:          84 MHz (APB2 Prescaler = 2)
- *      Timer clock:        168 MHz
+ *      Timer clock:        168 MHz for TIM1/8/9/10/11 (APB2 x 2), 84 MHz for TIM2-7/12-14 (APB1 x 2)
  *
  * Internal devices used on STM32F407VE BlackBoard:
  *
@@ -180,7 +180,7 @@
  *-------------------------------------------------------------------------------------------------------------------------------------------
  * MIT License
  *
- * Copyright (c) 2019-2021 Frank Meyer - frank(at)uclock.de
+ * Copyright (c) 2019-2026 Frank Meyer - frank(at)uclock.de
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -240,7 +240,7 @@
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 #if defined (STM32F407)                                                     // STM32F407VE Black Board @168MHz
-#define TIM_CLK                 84000000L                                   // APB2 clock: 84 MHz
+#define TIM_CLK                 84000000L                                   // TIM2 clock: 2 x APB1 clock = 84 MHz
 #define TIM_PERIOD              7
 #else
 #error STM32 unknown
@@ -289,7 +289,7 @@ void
 TIM2_IRQHandler (void)
 {
     static uint32_t cnt;
-    TIM_ClearITPendingBit(TIM2, TIM_IT_Update);
+    TIM2->SR = (uint16_t) ~TIM_IT_Update;                                                   // clear update interrupt flag (direct register access: this ISR runs 50000 times per second)
 
     uptime++;
     cnt++;
@@ -355,7 +355,7 @@ main (void)
     GPIO_PinRemapConfig(GPIO_Remap_SWJ_JTAGDisable, ENABLE);                // disable the JTAG, enable the SWJ interface
 #endif
 
-    delay_init (DELAY_RESOLUTION_5_US);                                     // initialize delay functions with granularity of 5 us
+    delay_init (DELAY_RESOLUTION_5_US);                                     // initialize delay functions (DWT cycle counter)
     timer2_init ();
 
     console_init (115200);

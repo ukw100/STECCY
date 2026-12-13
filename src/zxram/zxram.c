@@ -153,6 +153,7 @@ uint8_t *               steccy_rambankptr[8] =                          // ptr t
 
 uint8_t *               steccy_bankptr[4];                              // 4 banks active
 
+uint8_t *               zx_ram_screen_bank_ptr;                         // RAM bank currently displayed
 uint_fast8_t            zx_ram_shadow_display = 0;
 uint_fast8_t            zx_ram_memory_paging_disabled;
 
@@ -177,7 +178,7 @@ zx_ram_get_8 (uint16_t addr)
  * zx_ram_set_8 () - store 8 bit value into RAM
  *------------------------------------------------------------------------------------------------------------------------
  */
-#if defined QT_CORE_LIB || defined DEBUG
+#if defined DEBUG
 void
 zx_ram_set_8 (uint16_t addr, uint8_t value)
 {
@@ -185,29 +186,10 @@ zx_ram_set_8 (uint16_t addr, uint8_t value)
 
     if (addr >= ZX_RAM_BEGIN)
     {
-#ifdef QT_CORE_LIB
-        if (addr < ZX_SPECTRUM_ATTRIBUTES_START_ADDR)
-        {
-            while (video_ram_blocked_at == addr)
-            {
-                // wait
-            }
-            video_ram_changed = 1;
-        }
-        else if (addr < ZX_SPECTRUM_NON_VIDEO_RAM_START_ADDR)
-        {
-            while (attr_ram_blocked)
-            {
-                // wait
-            }
-            video_ram_changed = 1;
-        }
-#else
         if (addr < ZX_SPECTRUM_NON_VIDEO_RAM_START_ADDR)
         {
             video_ram_changed = 1;
         }
-#endif
 
         uint8_t * ptr = steccy_bankptr[addr >> 14] + (addr & 0x3FFF);
         *ptr = value;
@@ -243,6 +225,7 @@ zx_ram_init (uint_fast16_t romsize)
     steccy_bankptr[3]       = steccy_rambankptr[0];
 
     zx_ram_shadow_display   = 0;
+    zx_ram_screen_bank_ptr  = steccy_rambankptr[5];
 
     if (romsize == 0x4000)
     {

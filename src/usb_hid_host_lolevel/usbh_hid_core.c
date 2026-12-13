@@ -405,6 +405,7 @@ static USBH_Status USBH_HID_Handle(USB_OTG_CORE_HANDLE *pdev ,
   case HID_IDLE:
     HID_Machine.cb->Init();
     HID_Machine.state = HID_SYNC;
+    /* fall through */
 
   case HID_SYNC:
 

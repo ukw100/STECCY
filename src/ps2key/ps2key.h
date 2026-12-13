@@ -145,7 +145,7 @@
 #define SCANCODE_COMMA          0x41
 #define SCANCODE_LESS           0x61
 
-extern uint_fast16_t            ps2key_scancode;
+extern volatile uint_fast16_t   ps2key_scancode;
 
 extern void                     ps2key_init (void);
 extern void                     ps2key_setmode (uint_fast8_t);

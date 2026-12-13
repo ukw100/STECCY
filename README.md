@@ -3,7 +3,7 @@
 
 ![STECCY 128K](https://raw.githubusercontent.com/ukw100/STECCY/main/images/steccy-128k.png "STECCY 128K")
 
-(You can find the documentation in **German** at https://www.mikrocontroller.net/articles/STECCY.)
+**[Deutsche Version dieser Dokumentation](README-ger.md)** - see also the German article at https://www.mikrocontroller.net/articles/STECCY.
 
 ## Features
 
@@ -20,7 +20,7 @@
 - Control of the two board LEDs via Z80-OUT commands (BASIC or assembler)
 - Control of STM32-USART2 via ZX-Basic PRINT and INPUT commands
 
-STECCY emulates a ZX Spectrum 128K or Spectrum 48K on a STM32F407VET black board, which can be purchased for about 10 euros on eBay or Aliexpress. In addition, STECCY can be compiled under QT, so that STECCY can also be used under Windows and Linux. There is also a framebuffer and X11 port to Linux, so that STECCY also runs on a Raspberry PI in the console or on the desktop.
+STECCY emulates a ZX Spectrum 128K or Spectrum 48K on a STM32F407VET black board, which can be purchased for about 10 euros on eBay or Aliexpress. In addition, there is an SDL2 version for Windows. There is also a framebuffer and X11 port to Linux, so that STECCY also runs on a Raspberry PI in the console or on the desktop.
 
 As an emulator, STECCY not only reproduces the instruction set of a Z80 CPU, but also parts of the ZX Spectrum hardware. The 256x192 Spectrum display is shown on a TFT display with a magnification of 2:1 - i.e. with a resolution of 512x384 pixels.
 
@@ -56,7 +56,7 @@ The ULA chip also takes care of the Z80 interrupt, which ensures that the keyboa
 
 ## ROM
 
-The Sinclair operating system, namely the ZX-Spectrum 128K or 48K ROM, consists of 16KB or 32KB data, which are mostly Z80 instructions. Since the copyright holder Amstrad has released the contents to the public domain, as long as the copyright notice remains intact, it is no problem to use the original ROM of the ZX-Spectrum 128K or even 48K for such an emulation. Yes, you are even allowed to redistribute the contents.
+The Sinclair operating system, namely the ZX-Spectrum 128K or 48K ROM, consists of 16KB or 32KB data, which are mostly Z80 instructions. Since the copyright holder Amstrad permits the redistribution of the contents for use with emulators, as long as the copyright notice remains intact, it is no problem to use the original ROM of the ZX-Spectrum 128K or even 48K for such an emulation. Yes, you are even allowed to redistribute the contents.
 
 See also [Amstrad ROM permissions](https://worldofspectrum.net/assets/amstrad-roms.txt)
 
@@ -66,7 +66,7 @@ You will find original ROM files from Sinclair in the folder "rom":
 - [48.rom](https://github.com/ukw100/STECCY/raw/main/rom/48.rom) - Original Sinclair ROM 48K
 - [48u.rom](https://github.com/ukw100/STECCY/raw/main/rom/48u.rom) - Like 48.rom, but with additional stream #4 for input/output via STM32-UART2.
 
-For 48u.rom see also **STM32 hardware extensions** below.
+For 48u.rom see also the **Assembler** example below.
 
 Modifications and new implementations of the ZX-Spectrum-ROMs are also available. The original ROM as well as many modifications and extensions can be found at Philip Kendall - The Spectrum ROMs collection.
 
@@ -115,7 +115,7 @@ As an alternative to EmBitz, you have to create a corresponding project or Makef
 
 If you want to create the program version for ILI9341 displays, replace the option -DSSD1963 with -DILI9341.
 
-The QT source is in the subdirectory steccy-qt, the Linux source in the subdirectory steccy-lx. For instructions see STECCY under Linux below.
+The Linux source is in the subdirectory steccy-lx, the Windows (SDL2) source in the subdirectory steccy-sdl. For instructions see STECCY on Windows and STECCY on Linux below.
 
 ## SD Card
 
@@ -182,13 +182,37 @@ For STECCY, the FSMC connector for the display and the SD card slot are needed. 
 
 ![7 inch TFT Display](https://github.com/ukw100/STECCY/raw/main/images/steccy-prototype.jpg "7 inch TFT Display")
 
+**No more tangle of cables:** The photo above shows the display wired with single cables. The small SSD1963 adapter board (30.48 mm x 53.34 mm, 2 layers) replaces all of them. It implements exactly the connections of the table below.
+
+![SSD1963 adapter board](https://github.com/ukw100/STECCY/raw/main/images/SSD1963-adapter-3D.png "SSD1963 adapter board, both sides")
+
+| Connector | Type              | Connects to                                  |
+|:----------|:------------------|:---------------------------------------------|
+| K1        | 2x20 socket strip | SSD1963 display                              |
+| K2        | 2x16 socket strip | TFT connector of the STM32F407VET BlackBoard |
+| K3        | 2 pins            | 5V power supply: pin 1 = 5V, pin 2 = GND     |
+
+K1 is mounted on one side of the board, K2 and K3 on the other side.
+
+Schematic:
+
+![Schematic of the SSD1963 adapter board](https://github.com/ukw100/STECCY/raw/main/images/SSD1963-adapter.png "Schematic of the SSD1963 adapter board")
+
+The Gerber and drill files for ordering the board from a PCB manufacturer are in [SSD1963-Adapter/SSD1963-7.zip](https://github.com/ukw100/STECCY/raw/main/SSD1963-Adapter/SSD1963-7.zip).
+
+Please note:
+
+- The TFT connector of the BlackBoard does not provide 5V. The display (including the backlight) gets its 5V via K3. The BlackBoard has to be supplied separately, e.g. from the same power supply via its 5V pin - but never together with the USB plug.
+- Pin 37 (LED_A) of the display is not connected on the adapter board.
+- The solder bridge "Always On" on the display board still has to be closed.
+
 <img src="https://github.com/ukw100/STECCY/raw/main/images/steccy-ssd1963-tft-pins.png" width="150" align="right">
 
 A 7 inch TFT display with 800x480 pixels and SSD1963 controller can be used as the display. A touch screen is optional, but not required. You will find this display at eBay or Aliexpress for approx. 30-35 EUR by using the keywords "**SSD1963 7" inch TFT LCD Module Display 800x480**". The touch field is not supported by STECCY, but is otherwise not a problem. If you find the same display without touch screen at a lower price, you should simply use this one.
 
 This display is also available in the same resolution as a 5 inch display for less than 30 EUR. This can also be used. The SSD1963 controller and the resolution of **800x480 pixels** are important.
 
-The display is connected to the TFT pin socket of the STM32F407VET BlackBoard via the parallel FSMC interface of the STM32 as follows:
+The display is connected to the TFT pin socket of the STM32F407VET BlackBoard via the parallel FSMC interface of the STM32 as follows. If you do not want to wire it by hand, use the SSD1963 adapter board described above.
 
 | STM32 TFT Pin | FSMC Name | STM32 Pin | Display Pin | Display Name | Remarks          |
 |:--------------|:----------|:---------:|:-----------:|:-------------|:-----------------|
@@ -279,7 +303,8 @@ The following applies to the PC keyboards:
 - F1 sets the orientation of the TFT display
 - F2 switches the display between the colour sequence RGB and GRB
 - F3 switches the turbo mode (unbraked emulation) on and off again
-- F12 terminates STECCY (applies only to the Linux version)
+- PAUSE freezes the emulation, another press continues it (Windows and Linux X11 versions)
+- F12 terminates STECCY (Windows and Linux versions)
 - The left Shift key corresponds to the CapsShift key on the ZX Spectrum.
 - The right Shift key corresponds to the Shift key on the PC keyboard used.
 - Both the left and right CTRL keys correspond to the Symbol Shift key on the ZX Spectrum.
@@ -568,7 +593,7 @@ Keys to use:
 | Down                       | Stick down       | Next item                             |
 | Up                         | Stick up         | Previous item                         |
 | Right or Page Down         | Stick right      | Page down                             |
-| Left or Page Up            | Stick up         | Page up                               |
+| Left or Page Up            | Stick left       | Page up                               |
 | ENTER or Space             | Fire ("Z" below) | Select item or change selection       |
 | ESC or BREAK (Shift Space) | "C" above        | Leave menu                            |
 
@@ -587,14 +612,6 @@ Possibilities:
 
 You can switch between these alternatives with the space key ("SPACE") to select the correct joystick type.
 
-In the QT version, the menu item "Joystick" does not exist. Here you can simply switch between the joystick simulations with the TAB key. The current simulation is shown below the spectrum display.
-
-#### PAUSE
-
-This menu item only exists in the QT version. A mouse click pauses the emulator. Another click continues the emulation.
-
-In the STM32 version, you can freeze the emulation with the PAUSE key. Another press on PAUSE continues the emulation.
-
 #### RESET
 
 RESET emulates a hardware reset of the ZX-Spectrum. After a short time the copyright message of the Sinclair ROM should appear.
@@ -607,13 +624,13 @@ The name of the standard ROM file is "128.rom". Would you like to emulate the or
 
 Recommendation:
 
-```RAM=128.rom```
+```ROM=128.rom```
 
 #### Autostart
 
 Here you can set whether a BASIC programme should be started directly after a LOAD command so that it can reload further data. This is the standard case with the ZX-Spectrum, if the Basic programme has been saved accordingly. Therefore, the standard setting here is "YES".
 
-In the ST version this setting is changed with the space bar, in the QT version with a mouse click on the tick.
+This setting is changed with the space bar.
 
 #### LOAD
 
@@ -661,15 +678,15 @@ The following keys can be used in the main menu or in the submenus:
 
 ## STECCY INI File steccy.ini on SD card
 
-Pre-settings can be made in the INI file steccy.ini. For the QT version, the INI file must be located where steccy.exe is also located. For the STM32 version, the file must simply be copied to the SD card.
+Pre-settings can be made in the INI file steccy.ini. The Windows and Linux versions first look for the file .steccy.ini in the home directory (Windows: %USERPROFILE%), then for steccy.ini in the current directory. For the STM32 version, the file must simply be copied to the SD card.
 
 ### PATH
 
-Linux and QT version: This defines the search path where the ROM file and the TAPE files can be found. The default is the current directory if neither PATH is specified or the entry after the equal sign is empty.
+Linux and Windows versions: This defines the search path where the ROM file and the TAPE files can be found. The default is the current directory if neither PATH is specified or the entry after the equal sign is empty.
 
 STM32: The entry is ignored
 
-Example for QT under Windows:
+Example for Windows:
 
 ```PATH=c:\steccy```
 
@@ -730,7 +747,7 @@ This means: If not specified, the PS/2 keyboard are is active.
 
 ### ORIENTATION
 
-Orientation on the TFT display. Default is 0. Only for STM32. In the QT version this entry is ignored.
+Orientation on the TFT display. Default is 0. Only for STM32.
 
 The possible values are:
 | Mode | Orientation                |
@@ -768,7 +785,7 @@ Comments can be introduced in the INI file with "#" or ";".
 Example for a complete INI file:
 
 ```
-# PATH: Default is current directory (only QT and Linux), e.g. PATH=/home/pi/steccy
+# PATH: Default is current directory (only Windows and Linux), e.g. PATH=/home/pi/steccy
 PATH=c:\steccy
 # ROM: Default is 128.rom
 ROM=128.rom
@@ -783,6 +800,21 @@ ORIENTATION=1
 # RGB Order: Default is 0 (only STM32)
 RGB=0
 ```
+
+## STECCY on Windows
+
+The Windows version uses SDL2 for display, sound, keyboard and gamepad. It is built with [MSYS2](https://www.msys2.org). Enter in the shell "MSYS2 MINGW64":
+
+```
+ pacman -S make mingw-w64-x86_64-gcc mingw-w64-x86_64-SDL2
+ cd steccy-sdl
+ make
+ ./steccy.exe
+```
+
+make copies the ROM files and SDL2.dll into the directory steccy-sdl. To run STECCY on another PC, copy steccy.exe, SDL2.dll, steccy.ini and the ROM files. Nothing else has to be installed there.
+
+See [steccy-sdl/README.md](steccy-sdl/README.md) (German) for keys and gamepad.
 
 ## STECCY on Linux
 
@@ -800,7 +832,7 @@ Log in as a normal user, e.g. as user "pi". Enter the following commands in the 
  cd src
  wget https://github.com/ukw100/STECCY/archive/refs/heads/main.zip -O steccy.zip
  unzip steccy.zip
- cd steccy/steccy-lx
+ cd STECCY-main/steccy-lx
  cp steccy.ini $HOME/.steccy.ini
 ```
 
@@ -809,6 +841,12 @@ Log in as a normal user, e.g. as user "pi". Enter the following commands in the 
 Ensure development environment is installed:
 
 ```sudo apt-get install build-essential```
+
+For sound (beeper and, with the 128K ROM, the AY-3-8912 sound chip) SDL2 is needed:
+
+```sudo apt-get install libsdl2-dev```
+
+Without SDL2 the program is built without sound. After installing SDL2 later, run "make clean" first.
 
 Then build and install program 'steccy':
 

@@ -428,7 +428,7 @@ dequeue (uint16_t * code)
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static void
-enqueue (uint_fast8_t code)
+enqueue (uint16_t code)
 {
     queue[queue_end] = code;
     queue_end++;

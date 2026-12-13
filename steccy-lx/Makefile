@@ -10,15 +10,27 @@ X11_OBJ     = x11-obj/lxmain.o x11-obj/z80.o x11-obj/zxram.o x11-obj/zxscr.o x11
 	      x11-obj/lxfont.o x11-obj/lxmapkey.o x11-obj/lxdisplay.o x11-obj/lxjoystick.o
 INC	    = lxdisplay.h lxfb.h lxfont.h lxjoystick.h lxkbd.h lxmapkey.h lxmenu.h lxx11.h scancodes.h	\
 	      ../src/font/font.h ../src/tape/tape.h ../src/zxram/zxram.h ../src/zxscr/zxscr.h \
-	      ../src/zxio/zxio.h ../src/zxkbd/zxkbd.h ../src/z80/z80.h
+	      ../src/zxio/zxio.h ../src/zxkbd/zxkbd.h ../src/z80/z80.h lxsound.h lxay.h
+
+# Sound needs SDL2 (Debian / Raspberry Pi OS: sudo apt install libsdl2-dev).
+# Without it the emulator is built without sound. After installing SDL2: make clean; make
+SOUND	    ?= $(shell sdl2-config --version >/dev/null 2>&1 && echo 1)
+
+ifeq ($(SOUND),1)
+FB_FLAGS    += -DSTECCY_SOUND $(shell sdl2-config --cflags)
+X11_FLAGS   += -DSTECCY_SOUND $(shell sdl2-config --cflags)
+SOUND_LIBS  = $(shell sdl2-config --libs)
+FB_OBJ	    += fb-obj/lxsound.o fb-obj/lxay.o
+X11_OBJ     += x11-obj/lxsound.o x11-obj/lxay.o
+endif
 
 all: steccy xsteccy
 
 steccy: $(FB_OBJ)
-	$(CC) $(FB_OBJ) -lpthread -o steccy
+	$(CC) $(FB_OBJ) $(SOUND_LIBS) -lpthread -o steccy
 
 xsteccy: $(X11_OBJ)
-	$(CC) $(X11_OBJ) -lX11 -o xsteccy
+	$(CC) $(X11_OBJ) $(SOUND_LIBS) -lX11 -o xsteccy
 
 install: steccy-install xsteccy-install
 
@@ -106,6 +118,19 @@ x11-obj/lxfont.o: lxfont.c $(INC)
 x11-obj/lxmain.o: lxmain.c $(INC)
 	@mkdir -p x11-obj
 	$(CC) $(X11_FLAGS)   -c -o x11-obj/lxmain.o lxmain.c
+
+fb-obj/lxsound.o: lxsound.c $(INC)
+	@mkdir -p fb-obj
+	$(CC) $(FB_FLAGS)   -c -o fb-obj/lxsound.o lxsound.c
+fb-obj/lxay.o: lxay.c $(INC)
+	@mkdir -p fb-obj
+	$(CC) $(FB_FLAGS)   -c -o fb-obj/lxay.o lxay.c
+x11-obj/lxsound.o: lxsound.c $(INC)
+	@mkdir -p x11-obj
+	$(CC) $(X11_FLAGS)   -c -o x11-obj/lxsound.o lxsound.c
+x11-obj/lxay.o: lxay.c $(INC)
+	@mkdir -p x11-obj
+	$(CC) $(X11_FLAGS)   -c -o x11-obj/lxay.o lxay.c
 
 clean:
 	rm -f fb-obj/*.o x11-obj/*.o steccy xsteccy

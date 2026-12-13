@@ -109,7 +109,7 @@ wii_decode_data (void)
         wii_data.ly         = (rx_buffer[1] & 0x3F);
         wii_data.rx         = ((rx_buffer[0] & 0xC0) >> 3) | ((rx_buffer[1] & 0xC0) >> 5) | ((rx_buffer[2] & 0x80) >> 7);
         wii_data.ry         = (rx_buffer[2] & 0x1F);
-        wii_data.lt         = ((rx_buffer[2] & 0x60) >> 2) | (rx_buffer[3] & 0xE0 >> 5);
+        wii_data.lt         = ((rx_buffer[2] & 0x60) >> 2) | ((rx_buffer[3] & 0xE0) >> 5);
         wii_data.buttons    = ~((rx_buffer[4] << 8) | rx_buffer[5]);    // invert: 1 = pressed, 0 = not pressed
     }
     else
@@ -160,6 +160,17 @@ wii_finished_transmission (void)
         }
     }
     return rtc;
+}
+
+/*-------------------------------------------------------------------------------------------------------------------------------------------
+ * wii_abort_transmission() - abort a hanging transmission, reset I2C bus
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+void
+wii_abort_transmission (void)
+{
+    i2c1_dma_abort ();
+    wii_state = WII_STATE_IDLE;
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------

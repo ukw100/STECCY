@@ -1,7 +1,7 @@
 /*-------------------------------------------------------------------------------------------------------------------------------------------
  * z80.c - Z80 emulator functions
  *-------------------------------------------------------------------------------------------------------------------------------------------
- * This file is usable for STM32 version (z80.c) and QT version (z80.cpp) of STECCY.
+ * This file is used by the STM32, Linux and SDL2 versions of STECCY.
  *
  * Links:
  *  http://clrhome.org/table/
@@ -43,6 +43,7 @@
 
 #if defined STM32F4XX
 #include "ps2key.h"
+#include "keypress.h"
 #include "zxkbd.h"
 #include "joystick.h"
 #include "usb_hid_host.h"
@@ -63,6 +64,10 @@ volatile uint32_t               uptime;
 #include "lxx11.h"
 #endif
 #include "lxmenu.h"
+#ifdef STECCY_SOUND
+#include "lxsound.h"
+#include "lxay.h"
+#endif
 volatile uint_fast8_t           steccy_exit = 0;
 static uint_fast8_t             update_display;
 #endif
@@ -187,17 +192,14 @@ uint_fast8_t                    z80_user_cancelled_load;
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 #if defined STM32F4XX
-#define CLOCKCYCLES_PER_200_USEC      672                                   // 672 (75%) and 671 (25%)
+#define CLOCKCYCLES_PER_200_USEC      672                                   // 672 (75%) and 671 (25%) => 33587 per 10 msec = 3.359 MHz (real ZX Spectrum 48K: 3.5 MHz)
 #define CLOCKCYCLES_COUNT_200_USEC    100                                   // 100 * 200 usec = 20 msec = 50Hz
 #else
 #define CLOCKCYCLES_PER_10_MSEC     33588                                   // 33588 (33580 - 33596)
 #define CLOCKCYCLES_COUNT_10_MSEC       2                                   //   2 *  10 msec = 20 msec = 50Hz
 #endif
 
-#if defined QT_CORE_LIB
-#include "mywindow.h"
-#define SLEEP_MSEC                  10                                      // QT on PC
-#elif defined FRAMEBUFFER || defined X11
+#if defined FRAMEBUFFER || defined X11
 #define SLEEP_USEC                  10000                                   // Linux
 #elif defined (STM32F4XX)
 #endif
@@ -442,6 +444,8 @@ static uint16_t             cur_PC;                                         // c
 static uint16_t             reg_PC;                                         // PC register
 static uint8_t              iff1;                                           // interrupt flag #1
 static uint8_t              iff2;                                           // interrupt flag #2 (only for NMI)
+static uint8_t              ei_delay;                                       // flag: last instruction was EI, no interrupt before next instruction
+static uint8_t              halted;                                         // flag: HALT has been executed, waiting for interrupt
 static uint8_t              ixflags;                                        // IX relevant opcode follows
 static uint8_t              iyflags;                                        // IY relevant opcode follows
 static uint8_t              last_ixiyflags;                                 // last state of ixflags / iyflags
@@ -452,10 +456,8 @@ static uint32_t             clockcycles;                                    // c
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static uint8_t              z80_interrupt           = 0;                    // flag: 50Hz interrupt occured
+#define INT_PULSE_CLOCKCYCLES       32                                      // the ULA holds the INT line for 32 T-states only
 
-#ifdef QT_CORE_LIB
-static volatile uint8_t     z80_do_pause            = 0;                    // flag: pause emulator
-#endif
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
  * ZX spectrum tape variables
@@ -509,6 +511,18 @@ static const uint8_t        parity_table[256] =                             // p
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 #define ADD_CLOCKCYCLES(x)    do { clockcycles += (x); } while (0)          // add clock cycles
+
+#ifdef STECCY_SOUND
+/*-------------------------------------------------------------------------------------------------------------------------------------------
+ * z80_get_clockcycles() - get T-states of current time slice
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+uint32_t
+z80_get_clockcycles (void)
+{
+    return clockcycles;
+}
+#endif
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
  * get_nn() - get unsigned word from RAM indicated by PC
@@ -2373,6 +2387,7 @@ cmd_ei (void)
     ADD_CLOCKCYCLES(4);
     iff1 = 1;
     iff2 = 1;
+    ei_delay = 1;                                                           // interrupts are accepted after the instruction following EI
     debug_printf ("EI");
     reg_PC++;
 }
@@ -2534,6 +2549,7 @@ static INLINE void
 cmd_halt (void)
 {
     ADD_CLOCKCYCLES(4);
+    halted = 1;                                                             // PC stays at HALT until an interrupt occurs
     debug_printf ("HALT");
 }
 
@@ -3103,7 +3119,14 @@ cmd_inir (void)
 static INLINE void
 cmd_ixflags (void)
 {
+    if (ixflags || iyflags)                                                 // previous prefix is ignored
+    {
+        ADD_CLOCKCYCLES(4);
+    }
+
     ixflags = 1;
+    iyflags = 0;
+    last_ixiyflags = 0;
     reg_PC++;
 }
 
@@ -3114,7 +3137,14 @@ cmd_ixflags (void)
 static INLINE void
 cmd_iyflags (void)
 {
+    if (ixflags || iyflags)                                                 // previous prefix is ignored
+    {
+        ADD_CLOCKCYCLES(4);
+    }
+
     iyflags = 1;
+    ixflags = 0;
+    last_ixiyflags = 0;
     reg_PC++;
 }
 
@@ -3478,17 +3508,19 @@ cmd_ld_r_n (uint8_t ridx)
 
     if (ixflags)
     {
+        ADD_CLOCKCYCLES(11);
+
         if (ridx == REG_IDX_H || ridx == REG_IDX_L)
         {
-            ADD_CLOCKCYCLES(11);
             ridx += REG_OFFSET_IX;
         }
     }
     else if (iyflags)
     {
+        ADD_CLOCKCYCLES(11);
+
         if (ridx == REG_IDX_H || ridx == REG_IDX_L)
         {
-            ADD_CLOCKCYCLES(11);
             ridx += REG_OFFSET_IY;
         }
     }
@@ -4371,7 +4403,7 @@ cmd_out_ind_n_a (void)
     ADD_CLOCKCYCLES(11);
     n = get_un ();
 
-    zxio_out_port (reg_B, n, reg_A);
+    zxio_out_port (reg_A, n, reg_A);                                        // OUT (n),A: upper address byte is A
     debug_printf ("OUT  (%02Xh),A", n);
     reg_PC++;
 }
@@ -4418,8 +4450,8 @@ cmd_outd (void)
     debug_printf ("OUTD");
     addr = GET_HL();
     ramval = zx_ram_get_8 (addr);
-    zxio_out_port (reg_B, reg_C, ramval);
     reg_B--;
+    zxio_out_port (reg_B, reg_C, ramval);
     addr--;
     SET_HL(addr);
 
@@ -4470,9 +4502,9 @@ cmd_otdr (void)
     do
     {
         ramval = zx_ram_get_8 (addr);
+        reg_B--;
         zxio_out_port (reg_B, reg_C, ramval);
         addr--;
-        reg_B--;
 
         if (reg_B != 0)
         {
@@ -4533,8 +4565,8 @@ cmd_outi (void)
     debug_printf ("OUTI");
     addr = GET_HL();
     ramval = zx_ram_get_8 (addr);
-    zxio_out_port (reg_B, reg_C, ramval);
     reg_B--;
+    zxio_out_port (reg_B, reg_C, ramval);
     addr++;
     SET_HL(addr);
 
@@ -4585,8 +4617,8 @@ cmd_otir (void)
     do
     {
         ramval = zx_ram_get_8 (addr);
-        zxio_out_port (reg_B, reg_C, ramval);
         reg_B--;
+        zxio_out_port (reg_B, reg_C, ramval);
         addr++;
 
         if (reg_B != 0)
@@ -4849,6 +4881,7 @@ cmd_reti (void)
     ADD_CLOCKCYCLES(14);
     debug_printf ("RETI");
     reg_PC = pop16();
+    iff1 = iff2;
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
@@ -5793,6 +5826,11 @@ z80_bits_epilogue (uint16_t result16, Z80_BIT_VALUES * z80_bit_values, uint8_t t
     }
     else
     {
+        if (ixflags || iyflags)                                             // undocumented: (IX + d) is written too
+        {
+            zx_ram_set_8 (z80_bit_values->addr, UINT8_T (result16));
+        }
+
         reg_R(tridx) = UINT8_T (result16);
     }
 }
@@ -5805,7 +5843,7 @@ z80_bits_epilogue (uint16_t result16, Z80_BIT_VALUES * z80_bit_values, uint8_t t
  * FLAGS:
  *  C       affected as defined
  *  N       0
- *  P/V     ?
+ *  P/V     detects parity
  *  H       0
  *  Z       affected as defined
  *  S       affected as defined
@@ -5835,6 +5873,7 @@ cmd_rlc_r (uint8_t tridx, uint8_t sridx, int8_t d)
     set_flags_z_s(result16);
     RES_FLAG_N();
     RES_FLAG_H();
+    set_flag_p (UINT8_T (result16));
     reg_PC++;
 }
 
@@ -5846,7 +5885,7 @@ cmd_rlc_r (uint8_t tridx, uint8_t sridx, int8_t d)
  * FLAGS:
  *  C       affected as defined
  *  N       0
- *  P/V     ?
+ *  P/V     detects parity
  *  H       0
  *  Z       affected as defined
  *  S       affected as defined
@@ -5875,6 +5914,7 @@ cmd_rrc_r (uint8_t tridx, uint8_t sridx, int8_t d)
     set_flags_z_s(result16);
     RES_FLAG_N();
     RES_FLAG_H();
+    set_flag_p (UINT8_T (result16));
     reg_PC++;
 }
 
@@ -5886,7 +5926,7 @@ cmd_rrc_r (uint8_t tridx, uint8_t sridx, int8_t d)
  * FLAGS:
  *  C       affected as defined
  *  N       0
- *  P/V     ?
+ *  P/V     detects parity
  *  H       0
  *  Z       affected as defined
  *  S       affected as defined
@@ -5905,6 +5945,7 @@ cmd_rl_r (uint8_t tridx, uint8_t sridx, int8_t d)
     set_flags_c_z_s(result16);
     RES_FLAG_N();
     RES_FLAG_H();
+    set_flag_p (UINT8_T (result16));
     reg_PC++;
 }
 
@@ -5916,7 +5957,7 @@ cmd_rl_r (uint8_t tridx, uint8_t sridx, int8_t d)
  * FLAGS:
  *  C       affected as defined
  *  N       0
- *  P/V     ?
+ *  P/V     detects parity
  *  H       0
  *  Z       affected as defined
  *  S       affected as defined
@@ -5952,6 +5993,7 @@ cmd_rr_r (uint8_t tridx, uint8_t sridx, int8_t d)
     set_flags_z_s(result16);
     RES_FLAG_N();
     RES_FLAG_H();
+    set_flag_p (UINT8_T (result16));
     reg_PC++;
 }
 
@@ -5963,7 +6005,7 @@ cmd_rr_r (uint8_t tridx, uint8_t sridx, int8_t d)
  * FLAGS:
  *  C       affected as defined
  *  N       0
- *  P/V     ?
+ *  P/V     detects parity
  *  H       0
  *  Z       affected as defined
  *  S       affected as defined
@@ -5992,6 +6034,7 @@ cmd_sla_r (uint8_t tridx, uint8_t sridx, int8_t d)
     set_flags_z_s(result16);
     RES_FLAG_N();
     RES_FLAG_H();
+    set_flag_p (UINT8_T (result16));
     reg_PC++;
 }
 
@@ -6003,7 +6046,7 @@ cmd_sla_r (uint8_t tridx, uint8_t sridx, int8_t d)
  * FLAGS:
  *  C       affected as defined
  *  N       0
- *  P/V     ?
+ *  P/V     detects parity
  *  H       0
  *  Z       affected as defined
  *  S       affected as defined
@@ -6039,6 +6082,7 @@ cmd_sra_r (uint8_t tridx, uint8_t sridx, int8_t d)
     set_flags_z_s (result16);
     RES_FLAG_N();
     RES_FLAG_H();
+    set_flag_p (UINT8_T (result16));
     reg_PC++;
 }
 
@@ -6050,7 +6094,7 @@ cmd_sra_r (uint8_t tridx, uint8_t sridx, int8_t d)
  * FLAGS:
  *  C       affected as defined
  *  N       0
- *  P/V     ?
+ *  P/V     detects parity
  *  H       0
  *  Z       affected as defined
  *  S       affected as defined
@@ -6079,6 +6123,7 @@ cmd_sll_r (uint8_t tridx, uint8_t sridx, int8_t d)
     set_flags_z_s(result16);
     RES_FLAG_N();
     RES_FLAG_H();
+    set_flag_p (UINT8_T (result16));
     reg_PC++;
 }
 
@@ -6090,7 +6135,7 @@ cmd_sll_r (uint8_t tridx, uint8_t sridx, int8_t d)
  * FLAGS:
  *  C       affected as defined
  *  N       0
- *  P/V     ?
+ *  P/V     detects parity
  *  H       0
  *  Z       affected as defined
  *  S       affected as defined
@@ -6119,6 +6164,7 @@ cmd_srl_r (uint8_t tridx, uint8_t sridx, int8_t d)
     set_flags_z_s(result16);
     RES_FLAG_N();
     RES_FLAG_H();
+    set_flag_p (UINT8_T (result16));
     reg_PC++;
 }
 
@@ -6275,6 +6321,13 @@ z80_extd (void)
     opcode = zx_ram_get_text(reg_PC);
     INC_REG_R ();                                                               // 2nd M1 cycle of an ED-prefixed opcode
 
+    if (ixflags || iyflags)                                                     // ED opcodes ignore a DD/FD prefix
+    {
+        ADD_CLOCKCYCLES(4);
+        ixflags = 0;
+        iyflags = 0;
+    }
+
     switch (opcode)
     {
         case 0x40:  cmd_in_r_ind_c (REG_IDX_B);             break;              // IN B,(C)
@@ -6362,6 +6415,8 @@ z80_extd (void)
         {
             printf ("z80_extd: invalid opcode: 0x%02X\n", opcode);
             fflush (stdout);
+            ADD_CLOCKCYCLES(8);                                             // real Z80: NOP, skip both bytes
+            reg_PC++;
             break;
         }
     }
@@ -6383,6 +6438,10 @@ z80_reset (void)
     reg_interrupt           = 0x00;
     reg_refresh             = 0x00;
     iff1                    = 0;
+    iff2                    = 0;
+    ei_delay                = 0;
+    halted                  = 0;
+    z80_interrupt           = 0;
     ixflags                 = 0;
     iyflags                 = 0;
     last_ixiyflags          = 0;
@@ -6391,6 +6450,9 @@ z80_reset (void)
 
     zx_border_color         = 0;
     zx_ram_init (z80_romsize);
+#ifdef STECCY_SOUND
+    sound_reset ();
+#endif
 
     debug_printf ("RESET\n");
 }
@@ -6399,18 +6461,13 @@ z80_reset (void)
  * z80_pause() - pause Z80 (toggle)
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
-#if defined QT_CORE_LIB
+#if defined FRAMEBUFFER || defined X11
+static volatile uint8_t     z80_do_pause            = 0;                    // flag: pause emulator
+
 void
 z80_pause (void)
 {
-    if (z80_do_pause)
-    {
-        z80_do_pause = 0;
-    }
-    else
-    {
-        z80_do_pause = 1;
-    }
+    z80_do_pause = ! z80_do_pause;
 }
 #endif
 
@@ -6423,6 +6480,9 @@ void
 z80_leave_focus (void)
 {
     z80_focus = FALSE;
+#if defined FRAMEBUFFER || defined X11
+    z80_do_pause = 0;                                                   // opening the menu ends the pause
+#endif
 }
 
 void
@@ -6571,7 +6631,7 @@ load_rom (void)
         uint8_t *   p   = steccy_rombankptr[0];
         z80_romsize     = 0x0000;
 
-        while ((ch = getc (fp)) != EOF)
+        while (z80_romsize < 0x8000 && (ch = getc (fp)) != EOF)             // never write beyond the 2nd ROM bank
         {
             if (z80_romsize == 0x4000)
             {
@@ -6590,6 +6650,10 @@ load_rom (void)
         if (z80_romsize == 0x4000 && ! memcmp (steccy_rombankptr[0] + STECCY_HOOK_ADDRESS, "STECCY", 6))
         {
             hooks_active = 1;
+        }
+        else
+        {
+            hooks_active = 0;
         }
     }
     else
@@ -6764,7 +6828,7 @@ save_snapshot (void)
                     val = 4;
                 }
             }
-            else if (idx == 2)                                  // 35: memory paging
+            else if (idx == 1)                                  // 35: memory paging (idx 0 = byte 34)
             {
                                                                 // If in SamRam mode, bitwise state of 74ls259.
                                                                 // For example, bit 6=1 after an OUT 31,13 (=2*6+1)
@@ -6784,6 +6848,24 @@ save_snapshot (void)
             {
                 val = 0;
             }
+
+#ifdef STECCY_SOUND
+            if (z80_romsize != 0x4000 && idx >= 4 && idx <= 20)     // 38: selected AY register, 39-54: AY registers
+            {
+                uint8_t selected = ay_selected ();
+
+                if (idx == 4)
+                {
+                    val = selected;
+                }
+                else
+                {
+                    ay_select (UINT8_T (idx - 5));
+                    val = ay_read ();
+                    ay_select (selected);
+                }
+            }
+#endif
 
             snap_write_byte (fp, val);
         }
@@ -6850,6 +6932,21 @@ snap_read_word (FILE * fp, uint16_t * wp)
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
+ * snap_store_byte() - store byte into snapshot page, ignore bytes of invalid pages or beyond the end of the page
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+static void
+snap_store_byte (uint8_t * page_ptr, uint32_t * posp, uint8_t val)
+{
+    if (page_ptr && *posp < SNAPSHOT_PAGE_SIZE)
+    {
+        page_ptr[*posp] = val;
+    }
+
+    (*posp)++;
+}
+
+/*-------------------------------------------------------------------------------------------------------------------------------------------
  * load_snapshot() - load snapshot file
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
@@ -6900,6 +6997,7 @@ load_snapshot (void)
         }
 
         zx_border_color = (flag >> 1) & 0x07;
+        reg_refresh     = UINT8_T ((dummy & 0x7F) | ((flag & 0x01) << 7));
 
         snap_read_byte (fp, &reg_E);                            // 13 E
         snap_read_byte (fp, &reg_D);                            // 14 D
@@ -7002,7 +7100,7 @@ load_snapshot (void)
                         }
                     }
                 }
-                else if (idx == 2)                              // 35: memory paging
+                else if (idx == 1)                              // 35: memory paging (idx 0 = byte 34)
                 {
                                                                 // If in SamRam mode, bitwise state of 74ls259.
                                                                 // For example, bit 6=1 after an OUT 31,13 (=2*6+1)
@@ -7014,6 +7112,23 @@ load_snapshot (void)
                         zxio_out_port (0x7F, 0xFD, val);        // adjust memory banks
                     }
                 }
+#ifdef STECCY_SOUND
+                else if (idx >= 4 && idx <= 20 && z80_romsize != 0x4000)
+                {
+                    static uint8_t  ay_register;
+
+                    if (idx == 4)                               // 38: selected AY register
+                    {
+                        ay_register = val;
+                    }
+                    else                                        // 39 - 54: AY registers
+                    {
+                        ay_select (UINT8_T (idx - 5));
+                        sound_ay_write (val, 0);
+                        ay_select (ay_register);
+                    }
+                }
+#endif
             }
         }
 
@@ -7021,8 +7136,63 @@ load_snapshot (void)
         {
             uint32_t base_addr = ZX_RAM_BEGIN;
 
-            if (data_compressed)
+            if (z80_romsize != 0x4000)                                      // version 1 files are always 48K
             {
+                debug_printf ("switching to machine: ZX48K\n");
+                set_fname_rom_buf ("48.rom");
+                load_rom ();
+                zx_ram_init (z80_romsize);
+            }
+
+            if (data_compressed)                                    // RLE compressed: ED ED count value, end marker 00 ED ED 00
+            {
+                uint32_t    n_bytes = 0;
+
+                while (n_bytes < 49152 && snap_read_byte (fp, &val))
+                {
+                    if (val == 0xED)
+                    {
+                        uint8_t     val2;
+
+                        if (! snap_read_byte (fp, &val2))
+                        {
+                            break;
+                        }
+
+                        if (val2 == 0xED)
+                        {
+                            uint8_t     count;
+                            uint8_t     value;
+                            uint8_t     i;
+
+                            if (! snap_read_byte (fp, &count) || ! snap_read_byte (fp, &value) || count == 0)
+                            {
+                                break;
+                            }
+
+                            for (i = 0; i < count && n_bytes < 49152; i++, n_bytes++)
+                            {
+                                zx_ram_set_8 (UINT16_T (base_addr + n_bytes), value);
+                            }
+                        }
+                        else
+                        {
+                            zx_ram_set_8 (UINT16_T (base_addr + n_bytes), 0xED);
+                            n_bytes++;
+
+                            if (n_bytes < 49152)
+                            {
+                                zx_ram_set_8 (UINT16_T (base_addr + n_bytes), val2);
+                                n_bytes++;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        zx_ram_set_8 (UINT16_T (base_addr + n_bytes), val);
+                        n_bytes++;
+                    }
+                }
             }
             else
             {
@@ -7038,7 +7208,7 @@ load_snapshot (void)
             uint8_t     factor      = 0;
             uint16_t    data_len    = 0;
             uint8_t     page_no     = 0;
-            uint16_t    pos;
+            uint32_t    pos;
 
             do
             {
@@ -7070,7 +7240,14 @@ load_snapshot (void)
                 }
                 else
                 {
-                    steccy_ram_ptr = steccy_rambankptr[page_no - 3];
+                    if (page_no >= 3 && page_no <= 10)                              // pages 3 - 10 are RAM banks 0 - 7
+                    {
+                        steccy_ram_ptr = steccy_rambankptr[page_no - 3];
+                    }
+                    else                                                            // ROM or unknown page: data is skipped
+                    {
+                        steccy_ram_ptr = NULL;
+                    }
                     debug_printf ("ZX128K: data_len=%d, page number=%d\n", data_len, page_no);
                 }
 
@@ -7098,28 +7275,23 @@ load_snapshot (void)
 
                                 for (i = 0; i < factor; i++)
                                 {
-                                    steccy_ram_ptr[pos] = val;
-                                    pos++;
+                                    snap_store_byte (steccy_ram_ptr, &pos, val);
                                 }
                             }
                             else
                             {
-                                steccy_ram_ptr[pos] = 0xED;
-                                pos++;
-                                steccy_ram_ptr[pos] = val;
-                                pos++;
+                                snap_store_byte (steccy_ram_ptr, &pos, 0xED);
+                                snap_store_byte (steccy_ram_ptr, &pos, val);
                             }
                         }
                         else
                         {
-                            steccy_ram_ptr[pos] = val;
-                            pos++;
+                            snap_store_byte (steccy_ram_ptr, &pos, val);
                         }
                     }
                     else
                     {
-                        steccy_ram_ptr[pos] = val;
-                        pos++;
+                        snap_store_byte (steccy_ram_ptr, &pos, val);
                     }
                 }
 
@@ -7141,7 +7313,7 @@ load_snapshot (void)
     }
     else
     {
-        perror (fname_rom_buf);
+        perror (fname_load_buf);
         return;
     }
 }
@@ -7188,9 +7360,15 @@ tape_prepare_load (uint8_t use_regs2)
     char        req_name[11];
     uint16_t    req_len;
 
-    if (ram[reg_stackpointer] + (ram[reg_stackpointer + 1] << 8) == 0x771)  // called from 0x0771
+    if (zx_ram_get_16 (reg_stackpointer) == 0x771)                          // called from 0x0771
     {
-        uint8_t *   ptr         = ram + base_addr - 0x11;                   // pointer to requested data
+        uint8_t     ptr[17];                                                // requested data
+        int         i;
+
+        for (i = 0; i < 17; i++)
+        {
+            ptr[i] = zx_ram_get_8 (UINT16_T (base_addr - 0x11 + i));
+        }
 
         req_type    = ptr[0];
 
@@ -7329,6 +7507,7 @@ tape_prepare_load (uint8_t use_regs2)
 
     if (rtc)                                                    // successful
     {
+        SET_IX(base_addr + maxlen);                             // IX points behind the data, like in ROM
         reg_D = 0;                                              // reset length
         reg_E = 0;
         SET_FLAG_C();                                           // set carry
@@ -7426,11 +7605,7 @@ z80_load_rom (const char * fname)
 {
     if (strlen (fname) > 4)
     {
-#ifdef QT_CORE_LIB  // TODO: QT includes complete path in fname
-        (void) strncpy (fname_rom_buf, fname, sizeof (fname_rom_buf) - 1);
-#else
         set_fname_rom_buf (fname);
-#endif
         load_rom ();
         zxio_reset ();
     }
@@ -7479,7 +7654,7 @@ z80_close_fname_save (void)
  * serial_output () - output reg_A as character to UART
  *
  * STM32: USART 2 will be used
- * QT:    stdout will be used
+ * Linux: stdout will be used
  *
  * See also: https://faqwiki.zxnet.co.uk/wiki/Channels_and_streams
  *-------------------------------------------------------------------------------------------------------------------------------------------
@@ -7499,7 +7674,7 @@ serial_output (void)
 #ifdef STM32F4XX
         putchar ('\r');                                 // on STM32F4: convert it to CRNL
 #endif
-        putchar ('\n');                                 // on unix like systems or QT: convert it to NL
+        putchar ('\n');                                 // on unix like systems: convert it to NL
     }
     else
     {
@@ -7513,7 +7688,7 @@ serial_output (void)
  * serial_input () - read a character from UART
  *
  * STM32: USART 2 will be used
- * QT:    returns dummy characters "1234\r"
+ * Linux: returns dummy characters "12345\r"
  *
  * If data is available, set reg_A to character and set carry flag.
  * If data is not available, reset CARRY flag.
@@ -7546,7 +7721,7 @@ serial_input (void)
     {
         RES_FLAG_C();                                           // reset carry: indicate that no character available
     }
-#else                                                           // on Linux/Unix/QT: receive dummy string "12345\r"
+#else                                                           // on Linux/Unix: receive dummy string "12345\r"
     static uint8_t ch = '1';                                    // begin with '1'
 
     reg_A = ch;                                                 // set character
@@ -7572,61 +7747,36 @@ serial_input (void)
 static INLINE void
 z80_idle_time (void)
 {
-#ifdef QT_CORE_LIB                                              // QT: sleep 10 msec, set z80 interrupt flag every 20msec
-    if (clockcycles >= CLOCKCYCLES_PER_10_MSEC)
-    {
-        static int      cnt = 0;
-        static int      last_elapsed = 0;
-        static QTime    qtime;
-        int             elapsed = qtime.elapsed();
-
-        clockcycles -= CLOCKCYCLES_PER_10_MSEC;
-
-        if (elapsed - last_elapsed < SLEEP_MSEC)
-        {
-            QThread::msleep(static_cast<unsigned long> (SLEEP_MSEC - (elapsed - last_elapsed)));
-        }
-        else
-        {
-            QThread::msleep(SLEEP_MSEC);
-        }
-
-        last_elapsed = elapsed;
-        cnt++;
-
-        if (cnt == 2)                                           // interrupt every 20 msec
-        {
-            cnt = 0;
-            z80_interrupt = 1;
-        }
-    }
-
-#elif defined FRAMEBUFFER || defined X11                        // unix/linux: sleep 10 msec, set z80 interrupt flag every 20msec
+#if defined FRAMEBUFFER || defined X11                        // unix/linux: sleep 10 msec, set z80 interrupt flag every 20msec
     if (clockcycles >= CLOCKCYCLES_PER_10_MSEC)
     {
         static int cnt = 0;
         clockcycles -= CLOCKCYCLES_PER_10_MSEC;
 
-        struct timespec         elapsed;
-        static unsigned long    last_usec;
-        unsigned long           usec;
+#ifdef STECCY_SOUND
+        sound_slice_end (CLOCKCYCLES_PER_10_MSEC, z80_settings.turbo_mode);
+#endif
 
-        clock_gettime(CLOCK_REALTIME, &elapsed);
-        usec = 1000000 * elapsed.tv_sec + (elapsed.tv_nsec / 1000);
+        struct timespec         elapsed;
+        static uint64_t         next_usec;                                  // time when the current slice has to end
+        uint64_t                usec;
 
         if (! z80_settings.turbo_mode)
         {
-            if (usec - last_usec < SLEEP_USEC)
+            clock_gettime(CLOCK_MONOTONIC, &elapsed);
+            usec = (uint64_t) elapsed.tv_sec * 1000000 + (elapsed.tv_nsec / 1000);
+            next_usec += SLEEP_USEC;
+
+            if (next_usec > usec)
             {
-                usleep (SLEEP_USEC - (usec - last_usec));
+                usleep (next_usec - usec);
             }
-            else
+            else if (usec - next_usec > 10 * SLEEP_USEC)                    // far behind (menu, turbo mode): start over
             {
-                usleep (SLEEP_USEC);
+                next_usec = usec;
             }
         }
 
-        last_usec = usec;
         cnt++;
 
         if (cnt == 2)                                                   // interrupt every 20 msec
@@ -7642,6 +7792,11 @@ z80_idle_time (void)
     static int  cnt = 0;
     uint32_t    clockcycles_per_200_usec = CLOCKCYCLES_PER_200_USEC;
 
+    if (clockcycles < CLOCKCYCLES_PER_200_USEC - 1)                 // fast path: this function is called after every instruction
+    {
+        return;
+    }
+
     if (! (cnt % 4))
     {
         clockcycles_per_200_usec--;                                     // 75% = 672, 25% = 671 => (75*672 + 25*671) / 2 => 67175 / 2 = 33587
@@ -7653,6 +7808,8 @@ z80_idle_time (void)
 
         static uint32_t     last_uptime;                                // in units of 20us
         uint32_t            stop_time = last_uptime + 10;               // 200 usec (10 * 20us) later...
+
+        keypress_process_deferred ();                                   // handle function keys (F1-F3) pressed in interrupt context
 
         if (z80_settings.keyboard & KEYBOARD_ZX)                        // use idle time to call ZX keyboard statemachine
         {
@@ -7689,7 +7846,7 @@ z80_idle_time (void)
         }
         else
         {
-            while (uptime < stop_time)                                  // wait until stop_time reached
+            while ((int32_t) (uptime - stop_time) < 0)                  // wait until stop_time reached (wrap around safe)
             {
                 // wait
             }
@@ -7900,11 +8057,7 @@ zx_rom_draw_line_3 (void)
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 void
-#ifdef QT_CORE_LIB
-z80Thread::run()
-#else
 z80 (void)
-#endif
 {
     uint8_t     opcode;
 
@@ -7942,34 +8095,46 @@ z80 (void)
         if (!ixflags && !iyflags)                                           // M1 cycle
         {
             cur_PC = reg_PC;
-#ifdef DEBUG
-            if (! debug && iff1 && z80_interrupt)                           // don't call interrupts during debugging
-#else
-            if (iff1 && z80_interrupt)
-#endif
+            if (z80_interrupt)
             {
-                z80_interrupt = 0;
-                iff1 = 0;
-
-                if (zx_ram_get_8(reg_PC) == 0x76)                           // sleeping on HALT
+#ifdef DEBUG
+                if (! debug && iff1 && ! ei_delay)                          // don't call interrupts during debugging
+#else
+                if (iff1 && ! ei_delay)
+#endif
                 {
-                    reg_PC++;
+                    z80_interrupt = 0;
+                    iff1 = 0;
+                    iff2 = 0;
+                    INC_REG_R ();                                           // interrupt acknowledge is an M1 cycle
+
+                    if (halted)                                             // sleeping on HALT: continue behind it
+                    {
+                        halted = 0;
+                        reg_PC++;
+                    }
+
+                    push16 (reg_PC);
+
+                    if (interrupt_mode == 0 || interrupt_mode == 1)
+                    {
+                        ADD_CLOCKCYCLES (13);
+                        reg_PC = 0x0038;
+                    }
+                    else if (interrupt_mode == 2)
+                    {
+                        uint16_t vector_addr = UINT16_T ((reg_interrupt << 8) | 0xFF);    // data bus byte is conventionally 0xFF on ZX Spectrum
+                        ADD_CLOCKCYCLES (19);
+                        reg_PC = zx_ram_get_16 (vector_addr);
+                    }
                 }
-
-                push16 (reg_PC);
-
-                if (interrupt_mode == 0 || interrupt_mode == 1)
+                else if (! iff1 && clockcycles > INT_PULSE_CLOCKCYCLES)
                 {
-                    ADD_CLOCKCYCLES (13);
-                    reg_PC = 0x0038;
-                }
-                else if (interrupt_mode == 2)
-                {
-                    uint16_t vector_addr = UINT16_T ((reg_interrupt << 8) | 0xFF);    // data bus byte is conventionally 0xFF on ZX Spectrum
-                    ADD_CLOCKCYCLES (19);
-                    reg_PC = zx_ram_get_16 (vector_addr);
+                    z80_interrupt = 0;                                      // INT pulse is over, interrupt is lost
                 }
             }
+
+            ei_delay = 0;                                                   // instruction after EI is about to be executed
 
             if (reg_PC < ZX_SPECTRUM_DISPLAY_START_ADDRESS &&
                 ((z80_romsize == 0x4000 && steccy_bankptr[0] == steccy_rombankptr[0]) ||
@@ -7988,19 +8153,30 @@ z80 (void)
                 {
                     switch (reg_PC)
                     {
-                        case 0x22E5:    zx_rom_plot_sub ();     reg_PC = 0x0C09; break; // PLOT_SUB (RET from PO_ATTR!)
+                        case 0x22E5:                                                       // PLOT_SUB
+                        {
+                            if (reg_B <= 175)                                              // else: ROM reports error
+                            {
+                                zx_rom_plot_sub ();
+                                reg_PC = 0x0C09;                                           // RET from PO_ATTR!
+                            }
+                            break;
+                        }
                         case 0x0BDB:    zx_rom_po_attr ();      reg_PC = 0x0C09; break; // PO_ATTR  (RET from PO_ATTR)
                         case 0x24BA:    zx_rom_draw_line_3 ();  reg_PC = 0x24F6; break; // DRAW_LINE + 3 (RET from DRAW_LINE)
                     }
                 }
             }
 
-#if defined QT_CORE_LIB
-            while (z80_do_pause)
+#if defined FRAMEBUFFER || defined X11
+            while (z80_do_pause && ! steccy_exit)
             {
-                QThread::msleep(10);
+#if defined X11
+                x11_event ();                                           // PAUSE, TAB or F12 end the pause
+#endif
+                usleep (10000);
             }
-#elif defined FRAMEBUFFER || defined X11
+
             if (! z80_focus)
             {
                 menu (z80_settings.path, poke_file_active);
@@ -8035,8 +8211,9 @@ z80 (void)
                 save_debug = 0;
             }
 #endif
-            debug_printf ("\r\nPC=%04X SP=%04X [%02X%02X]  ", reg_PC, reg_stackpointer, ram[reg_stackpointer + 1], ram[reg_stackpointer]);
-            debug_printf ("%02X %02X %02X %02X   ", ram[reg_PC], ram[reg_PC + 1], ram[reg_PC + 2], ram[reg_PC + 3]);
+            debug_printf ("\r\nPC=%04X SP=%04X [%04X]  ", reg_PC, reg_stackpointer, zx_ram_get_16 (reg_stackpointer));
+            debug_printf ("%02X %02X %02X %02X   ", zx_ram_get_8 (reg_PC), zx_ram_get_8 (UINT16_T (reg_PC + 1)),
+                          zx_ram_get_8 (UINT16_T (reg_PC + 2)), zx_ram_get_8 (UINT16_T (reg_PC + 3)));
             debug_printf ("AF=%02X%02X BC=%02X%02X DE=%02X%02X HL=%02X%02X IX=%02X%02X IY=%02X%02X ",
                           reg_A, reg_F, reg_B, reg_C, reg_D, reg_E, reg_H, reg_L, reg_IXH, reg_IXL, reg_IYH, reg_IYL);
             debug_printf ("S=%d Z=%d C=%d PV=%d  ", ISSET_FLAG_S() ? 1 : 0, ISSET_FLAG_Z() ? 1 : 0, ISSET_FLAG_C() ? 1 : 0, ISSET_FLAG_PV() ? 1 : 0);
@@ -8381,14 +8558,16 @@ load_ini_file (void)
     z80_settings.orientation        = 0;
     z80_settings.rgb_order          = 0;
 
-#ifdef DEBUG
-    QByteArray      ba = QDir::currentPath().toLocal8Bit();
-    const char *    c_str2 = ba.data();
-    printf ("currentpath = %s\n", c_str2);
-#endif
 
 #if defined FRAMEBUFFER || defined X11
     char * home = getenv ("HOME");
+
+#ifdef _WIN32
+    if (! home)                                                             // HOME is usually not set on Windows
+    {
+        home = getenv ("USERPROFILE");
+    }
+#endif
 
     if (home)
     {
@@ -8501,14 +8680,21 @@ load_ini_file (void)
         }
 #if defined (STM32F4XX)
         zxscr_set_display_flags ();
-        fclose (fp);
 #endif
+        fclose (fp);
     }
 #ifdef DEBUG
     else
     {
         printf ("ini file not found!\n");
         fflush (stdout);
+    }
+#endif
+
+#ifndef STM32F4XX
+    if (! z80_settings.path[0])                                             // empty path: use current directory
+    {
+        strcpy (z80_settings.path, ".");
     }
 #endif
 
@@ -8522,30 +8708,7 @@ load_ini_file (void)
  * zx_spectrum() - zx spectrum emulator entry function
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
-#ifdef QT_CORE_LIB
-int
-zx_spectrum (int argc, char **argv)
-{
-    int rtc;
-
-    QApplication app(argc, argv);
-
-    load_ini_file ();
-    set_fname_rom_buf (z80_settings.romfile);
-    load_rom ();
-    zxio_reset ();
-
-    zxscr_init_display ();
-    z80Thread thread;
-    thread.start ();
-
-    rtc = app.exec ();
-    thread.quit ();
-    thread.wait ();
-    return rtc;
-}
-
-#elif defined FRAMEBUFFER || defined X11
+#if defined FRAMEBUFFER || defined X11
 
 void
 zx_spectrum (void)

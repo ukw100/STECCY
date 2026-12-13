@@ -370,15 +370,13 @@ tft_draw_image (uint_fast16_t x, uint_fast16_t y, uint_fast16_t l, uint_fast16_t
 {
     tft_set_area (x, x + l - 1, y, y + h - 1);
 
-    while (h--)
-    {
-        while (l--)
-        {
-            tft_write_data (*image);
-            image++;
-        }
-    }
+    uint_fast16_t   n = l * h;                                                  // number of pixels
 
+    while (n--)
+    {
+        tft_write_data (*image);
+        image++;
+    }
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
@@ -391,7 +389,7 @@ tft_draw_image (uint_fast16_t x, uint_fast16_t y, uint_fast16_t l, uint_fast16_t
 uint_fast16_t
 tft_rgb64_to_color565 (uint_fast8_t red, uint_fast8_t green, uint_fast8_t blue)
 {
-    return (((red >> 1) & 0x1F) << 10) | ((green & 0x3F) << 5) | ((blue >> 1) & 0x1F);
+    return (((red >> 1) & 0x1F) << 11) | ((green & 0x3F) << 5) | ((blue >> 1) & 0x1F);
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------

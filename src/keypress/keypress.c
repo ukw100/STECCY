@@ -49,888 +49,8 @@
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 
-#ifdef QT_CORE_LIB                                                                  // QT version
 
-#include "keypress.h"
-#include "mywindow.h"
-
-#include <QApplication>
-#include <QKeyEvent>
-#include "z80.h"
-#include "zxscr.h"
-#include "zxio.h"
-
-KeyPress::KeyPress(QWidget * parent) : QWidget(parent)
-{
-    keypressLabel = new QLabel("Key pressed", parent);
-    keypressLabel->setGeometry (200, 2 * ZX_SPECTRUM_DISPLAY_ROWS + 2 * ZX_SPECTRUM_BORDER_SIZE + 30, 100, 20);
-
-    joystickLabel = new QLabel("Joystick", parent);
-    joystickLabel->setGeometry (30, 2 * ZX_SPECTRUM_DISPLAY_ROWS + 2 * ZX_SPECTRUM_BORDER_SIZE + 30, 150, 20);
-
-    joystickLabel->setText (jostick_names[joystick_type]);
-}
-
-const char *
-KeyPress::mapkey (unsigned int keycode)
-{
-    const char *    text = nullptr;
-    int             kidx = 0;
-
-    key[0] = 0xFF;
-    key[1] = 0xFF;
-
-    if (shift_state)
-    {
-        switch (keycode)
-        {
-            case 2:
-            {
-                text = "!";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_1_IDX;
-                break;
-            }
-            case 3:
-            {
-                text = "\"";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_P_IDX;
-                break;
-            }
-            case 5:
-            {
-                text = "$";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_4_IDX;
-                break;
-            }
-            case 6:
-            {
-                text = "%";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_5_IDX;
-                break;
-            }
-            case 7:
-            {
-                text = "&";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_6_IDX;
-                break;
-            }
-            case 8:
-            {
-                text = "/";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_V_IDX;
-                break;
-            }
-            case 9:
-            {
-                text = "(";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_8_IDX;
-                break;
-            }
-            case 10:
-            {
-                text = ")";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_9_IDX;
-                break;
-            }
-            case 11:
-            {
-                text = "=";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_L_IDX;
-                break;
-            }
-            case 12:
-            {
-                text = "?";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_C_IDX;
-                break;
-            }
-            case 27:
-            {
-                text = "*";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_B_IDX;
-                break;
-            }
-            case 43:
-            {
-                text = "'";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_7_IDX;
-                break;
-            }
-            case 53:
-            {
-                text = "_";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_0_IDX;
-                break;
-            }
-            case 52:
-            {
-                text = ":";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_Z_IDX;
-                break;
-            }
-            case 51:
-            {
-                text = ";";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_O_IDX;
-                break;
-            }
-            case 86:
-            {
-                text = ">";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_T_IDX;
-                break;
-            }
-        }
-    }
-
-    if (kidx == 0)                                                          // key already found?
-    {                                                                       // no...
-        switch (keycode)
-        {
-            case 1:
-            {
-                text = "Esc";
-                key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                key[kidx++] = MATRIX_KEY_SPACE_IDX;
-                break;
-            }
-            case 14:
-            {
-                text = "BS";
-                key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                key[kidx++] = MATRIX_KEY_0_IDX;
-                break;
-            }
-            case 331:
-            {
-                text = "Left";
-                key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                key[kidx++] = MATRIX_KEY_5_IDX;
-                break;
-            }
-            case 333:
-            {
-                text = "Right";
-                key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                key[kidx++] = MATRIX_KEY_8_IDX;
-                break;
-            }
-            case 336:
-            {
-                text = "Down";
-                key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                key[kidx++] = MATRIX_KEY_6_IDX;
-                break;
-            }
-            case 328:
-            {
-                text = "Up";
-                key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                key[kidx++] = MATRIX_KEY_7_IDX;
-                break;
-            }
-            case 71:                                                                    // Keypad 7: Joystick up + left
-            {
-                text = "Joy UpLeft";
-                switch (joystick_type)
-                {
-                    case JOYSTICK_CURSOR:
-                        key[kidx++] = MATRIX_KEY_5_IDX;                                 // cursor joystick: "5" + "7"
-                        key[kidx++] = MATRIX_KEY_7_IDX;
-                        break;
-                    case JOYSTICK_SINCLAIR_P1:
-                        key[kidx++] = MATRIX_KEY_6_IDX;                                 // sinclair joystick: "6" + "9"
-                        key[kidx++] = MATRIX_KEY_9_IDX;
-                        break;
-                    case JOYSTICK_SINCLAIR_P2:
-                        key[kidx++] = MATRIX_KEY_1_IDX;                                 // sinclair joystick: "1" + "4"
-                        key[kidx++] = MATRIX_KEY_4_IDX;
-                        break;
-                    case JOYSTICK_KEMPSTON:
-                        key[kidx++] = MATRIX_KEMPSTON_LEFT_IDX;                         // kempston joystick: 2 + 8
-                        key[kidx++] = MATRIX_KEMPSTON_UP_IDX;
-                        break;
-                }
-                break;
-            }
-            case 72:                                                                    // Keypad 8: Joystick up
-            {
-                text = "Joy Up";
-                switch (joystick_type)
-                {
-                    case JOYSTICK_CURSOR:
-                        key[kidx++] = MATRIX_KEY_7_IDX;                                 // cursor joystick: "7"
-                        break;
-                    case JOYSTICK_SINCLAIR_P1:
-                        key[kidx++] = MATRIX_KEY_9_IDX;                                 // sinclair joystick: "9"
-                        break;
-                    case JOYSTICK_SINCLAIR_P2:
-                        key[kidx++] = MATRIX_KEY_4_IDX;                                 // sinclair joystick: "4"
-                        break;
-                    case JOYSTICK_KEMPSTON:
-                        key[kidx++] = MATRIX_KEMPSTON_UP_IDX;                           // kempston joystick: 8
-                        break;
-                }
-                break;
-            }
-            case 73:                                                                    // Keypad 9: Joystick up + right
-            {
-                text = "Joy UpRight";
-                switch (joystick_type)
-                {
-                    case JOYSTICK_CURSOR:
-                        key[kidx++] = MATRIX_KEY_8_IDX;                                 // cursor joystick: "8" + "7"
-                        key[kidx++] = MATRIX_KEY_7_IDX;
-                        break;
-                    case JOYSTICK_SINCLAIR_P1:
-                        key[kidx++] = MATRIX_KEY_7_IDX;                                 // sinclair joystick: "7" + "9"
-                        key[kidx++] = MATRIX_KEY_9_IDX;
-                        break;
-                    case JOYSTICK_SINCLAIR_P2:
-                        key[kidx++] = MATRIX_KEY_2_IDX;                                 // sinclair joystick: "2" + "4"
-                        key[kidx++] = MATRIX_KEY_4_IDX;
-                        break;
-                    case JOYSTICK_KEMPSTON:
-                        key[kidx++] = MATRIX_KEMPSTON_RIGHT_IDX;                        // kempston joystick: 1 + 8
-                        key[kidx++] = MATRIX_KEMPSTON_UP_IDX;
-                        break;
-                }
-                break;
-            }
-            case 75:                                                                    // Keypad 4: Joystick left
-            {
-                text = "Joy Left";
-                switch (joystick_type)
-                {
-                    case JOYSTICK_CURSOR:
-                        key[kidx++] = MATRIX_KEY_5_IDX;                                 // cursor joystick: "5"
-                        break;
-                    case JOYSTICK_SINCLAIR_P1:
-                        key[kidx++] = MATRIX_KEY_6_IDX;                                 // sinclair joystick: "6"
-                        break;
-                    case JOYSTICK_SINCLAIR_P2:
-                        key[kidx++] = MATRIX_KEY_1_IDX;                                 // sinclair joystick: "1"
-                        break;
-                    case JOYSTICK_KEMPSTON:
-                        key[kidx++] = MATRIX_KEMPSTON_LEFT_IDX;                         // kempston joystick: 2
-                        break;
-                }
-                break;
-            }
-            case 77:                                                                    // Keypad 6: Joystick right
-            {
-                text = "Joy Right";
-                switch (joystick_type)
-                {
-                    case JOYSTICK_CURSOR:
-                        key[kidx++] = MATRIX_KEY_8_IDX;                                 // cursor joystick: "8"
-                        break;
-                    case JOYSTICK_SINCLAIR_P1:
-                        key[kidx++] = MATRIX_KEY_7_IDX;                                 // sinclair joystick: "7"
-                        break;
-                    case JOYSTICK_SINCLAIR_P2:
-                        key[kidx++] = MATRIX_KEY_2_IDX;                                 // sinclair joystick: "2"
-                        break;
-                    case JOYSTICK_KEMPSTON:
-                        key[kidx++] = MATRIX_KEMPSTON_RIGHT_IDX;                        // kempston joystick: 1
-                        break;
-                }
-                break;
-            }
-            case 79:                                                                    // Keypad 1: Joystick down + left
-            {
-                text = "Joy DownLeft";
-                switch (joystick_type)
-                {
-                    case JOYSTICK_CURSOR:
-                        key[kidx++] = MATRIX_KEY_5_IDX;                                 // cursor joystick: "5" + "6"
-                        key[kidx++] = MATRIX_KEY_6_IDX;
-                        break;
-                    case JOYSTICK_SINCLAIR_P1:
-                        key[kidx++] = MATRIX_KEY_6_IDX;                                 // sinclair joystick: "6" + "8"
-                        key[kidx++] = MATRIX_KEY_8_IDX;
-                        break;
-                    case JOYSTICK_SINCLAIR_P2:
-                        key[kidx++] = MATRIX_KEY_1_IDX;                                 // sinclair joystick: "1" + "3"
-                        key[kidx++] = MATRIX_KEY_3_IDX;
-                        break;
-                    case JOYSTICK_KEMPSTON:
-                        key[kidx++] = MATRIX_KEMPSTON_LEFT_IDX;                         // kempston joystick: 2 + 4
-                        key[kidx++] = MATRIX_KEMPSTON_DOWN_IDX;
-                        break;
-                }
-                break;
-            }
-            case 80:                                                                    // Keypad 2: Joystick down
-            case 76:                                                                    // Keypad 5: Joystick down, too
-            {
-                text = "Joy Down";
-                switch (joystick_type)
-                {
-                    case JOYSTICK_CURSOR:
-                        key[kidx++] = MATRIX_KEY_6_IDX;                                 // cursor joystick: "6"
-                        break;
-                    case JOYSTICK_SINCLAIR_P1:
-                        key[kidx++] = MATRIX_KEY_8_IDX;                                 // sinclair joystick: "8"
-                        break;
-                    case JOYSTICK_SINCLAIR_P2:
-                        key[kidx++] = MATRIX_KEY_3_IDX;                                 // sinclair joystick: "3"
-                        break;
-                    case JOYSTICK_KEMPSTON:
-                        key[kidx++] = MATRIX_KEMPSTON_DOWN_IDX;                         // kempston joystick: 4
-                        break;
-                }
-                break;
-            }
-            case 81:                                                                    // Keypad 3: Joystick down + right
-            {
-                text = "Joy DownRight";
-                switch (joystick_type)
-                {
-                    case JOYSTICK_CURSOR:
-                        key[kidx++] = MATRIX_KEY_8_IDX;                                 // cursor joystick: "8" + "6"
-                        key[kidx++] = MATRIX_KEY_6_IDX;
-                        break;
-                    case JOYSTICK_SINCLAIR_P2:
-                        key[kidx++] = MATRIX_KEY_7_IDX;                                 // sinclair joystick: "7" + "8"
-                        key[kidx++] = MATRIX_KEY_8_IDX;
-                        break;
-                    case JOYSTICK_SINCLAIR_P1:
-                        key[kidx++] = MATRIX_KEY_2_IDX;                                 // sinclair joystick: "2" + "3"
-                        key[kidx++] = MATRIX_KEY_3_IDX;
-                        break;
-                    case JOYSTICK_KEMPSTON:
-                        key[kidx++] = MATRIX_KEMPSTON_RIGHT_IDX;                        // kempston joystick: 1 + 4
-                        key[kidx++] = MATRIX_KEMPSTON_DOWN_IDX;
-                        break;
-                }
-                break;
-            }
-            case 82:                                                                    // Keypad 0: Joystick fire
-            {
-                text = "Joy Fire";
-                switch (joystick_type)
-                {
-                    case JOYSTICK_CURSOR:
-                        key[kidx++] = MATRIX_KEY_0_IDX;                                 // cursor joystick: "0"
-                        break;
-                    case JOYSTICK_SINCLAIR_P1:
-                        key[kidx++] = MATRIX_KEY_0_IDX;                                 // sinclair joystick: "0"
-                        break;
-                    case JOYSTICK_SINCLAIR_P2:
-                        key[kidx++] = MATRIX_KEY_5_IDX;                                 // sinclair joystick: "5"
-                        break;
-                    case JOYSTICK_KEMPSTON:
-                        key[kidx++] = MATRIX_KEMPSTON_FIRE_IDX;                         // kempston joystick: 16
-                        break;
-                }
-                break;
-            }
-            case 42:
-            {
-                text = "LShift";
-                key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                break;
-            }
-            case 44:
-            {
-                text = "Z";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_Z_IDX;
-                break;
-            }
-            case 45:
-            {
-                text = "X";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_X_IDX;
-                break;
-            }
-            case 46:
-            {
-                text = "C";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_C_IDX;
-                break;
-            }
-            case 47:
-            {
-                text = "V";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_V_IDX;
-                break;
-            }
-            case 30:
-            {
-                text = "A";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_A_IDX;
-                break;
-            }
-            case 31:
-            {
-                text = "S";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_S_IDX;
-                break;
-            }
-            case 32:
-            {
-                text = "D";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_D_IDX;
-                break;
-            }
-            case 33:
-            {
-                text = "F";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_F_IDX;
-                break;
-            }
-            case 34:
-            {
-                text = "G";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_G_IDX;
-                break;
-            }
-            case 16:
-            {
-                text = "Q";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_Q_IDX;
-                break;
-            }
-            case 17:
-            {
-                text = "W";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_W_IDX;
-                break;
-            }
-            case 18:
-            {
-                text = "E";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_E_IDX;
-                break;
-            }
-            case 19:
-            {
-                text = "R";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_R_IDX;
-                break;
-            }
-            case 20:
-            {
-                text = "T";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_T_IDX;
-                break;
-            }
-            case 2:
-            {
-                text = "1";
-                key[kidx++] = MATRIX_KEY_1_IDX;
-                break;
-            }
-            case 3:
-            {
-                text = "2";
-                key[kidx++] = MATRIX_KEY_2_IDX;
-                break;
-            }
-            case 4:
-            {
-                text = "3";
-                key[kidx++] = MATRIX_KEY_3_IDX;
-                break;
-            }
-            case 5:
-            {
-                text = "4";
-                key[kidx++] = MATRIX_KEY_4_IDX;
-                break;
-            }
-            case 6:
-            {
-                text = "5";
-                key[kidx++] = MATRIX_KEY_5_IDX;
-                break;
-            }
-            case 11:
-            {
-                text = "0";
-                key[kidx++] = MATRIX_KEY_0_IDX;
-                break;
-            }
-            case 10:
-            {
-                text = "9";
-                key[kidx++] = MATRIX_KEY_9_IDX;
-                break;
-            }
-            case 9:
-            {
-                text = "8";
-                key[kidx++] = MATRIX_KEY_8_IDX;
-                break;
-            }
-            case 8:
-            {
-                text = "7";
-                key[kidx++] = MATRIX_KEY_7_IDX;
-                break;
-            }
-            case 7:
-            {
-                text = "6";
-                key[kidx++] = MATRIX_KEY_6_IDX;
-                break;
-            }
-            case 25:
-            {
-                text = "P";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_P_IDX;
-                break;
-            }
-            case 24:
-            {
-                text = "O";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_O_IDX;
-                break;
-            }
-            case 23:
-            {
-                text = "I";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_I_IDX;
-                break;
-            }
-            case 22:
-            {
-                text = "U";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_U_IDX;
-                break;
-            }
-            case 21:
-            {
-                text = "Y";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_Y_IDX;
-                break;
-            }
-            case 28:
-            {
-                text = "Enter";
-                key[kidx++] = MATRIX_KEY_ENTER_IDX;
-                break;
-            }
-            case 38:
-            {
-                text = "L";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_L_IDX;
-                break;
-            }
-            case 37:
-            {
-                text = "K";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_K_IDX;
-                break;
-            }
-            case 36:
-            {
-                text = "J";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_J_IDX;
-                break;
-            }
-            case 35:
-            {
-                text = "H";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_H_IDX;
-                break;
-            }
-            case 57:
-            {
-                text = "Space";
-                key[kidx++] = MATRIX_KEY_SPACE_IDX;
-                break;
-            }
-            case 29:                                                                // Left Ctrl
-            case 285:                                                               // Right Ctrl
-            {
-                text = "Ctrl";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                break;
-            }
-            case 50:
-            {
-                text = "M";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_M_IDX;
-                break;
-            }
-            case 49:
-            {
-                text = "N";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_N_IDX;
-                break;
-            }
-            case 48:
-            {
-                text = "B";
-                if (shift_state)
-                {
-                    key[kidx++] = MATRIX_KEY_SHIFT_IDX;
-                }
-                key[kidx++] = MATRIX_KEY_B_IDX;
-                break;
-            }
-            case 27:
-            {
-                text = "+";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_K_IDX;
-                break;
-            }
-            case 43:
-            {
-                text = "#";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_3_IDX;
-                break;
-            }
-            case 53:
-            {
-                text = "-";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_J_IDX;
-                break;
-            }
-            case 52:
-            {
-                text = ".";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_M_IDX;
-                break;
-            }
-            case 51:
-            {
-                text = ",";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_N_IDX;
-                break;
-            }
-            case 86:
-            {
-                text = "<";
-                key[kidx++] = MATRIX_KEY_SYM_IDX;
-                key[kidx++] = MATRIX_KEY_R_IDX;
-                break;
-            }
-            case 69:
-            {
-                text = "Pause";
-                z80_pause ();
-                break;
-            }
-        }
-    }
-    return text;
-}
-
-void KeyPress::keyPressEvent(QKeyEvent *event)
-{
-    char            buf[64];
-    const char *    text    = nullptr;
-    unsigned int    keycode = event->nativeScanCode();
-
-    if (keycode == 54)
-    {
-        text = "RShift";
-        shift_state = 1;
-    }
-    else if (keycode == 15)                                                             // TAB: Select Joystick mode
-    {
-        text = "Tab";
-        joystick_type++;
-
-        if (joystick_type == N_JOYSTICKS)
-        {
-            joystick_type = 0;
-        }
-
-        joystickLabel->setText (jostick_names[joystick_type]);
-    }
-    else
-    {
-        text = mapkey (keycode);
-
-        if (key[0] != 0xFF)
-        {
-            zxio_press_key (key[0]);
-
-            if (key[1] != 0xFF)
-            {
-                zxio_press_key (key[1]);
-            }
-        }
-    }
-
-    if (text)
-    {
-        sprintf (buf, "Pressed %s %u", text, keycode);
-    }
-    else
-    {
-        sprintf (buf, "Pressed %u", keycode);
-    }
-    keypressLabel->setText(buf);
-    // printf ("%s\n", buf); fflush (stdout);
-}
-
-void KeyPress::keyReleaseEvent(QKeyEvent *event)
-{
-    char            buf[64];
-    const char *    text    = nullptr;
-    unsigned int    keycode = event->nativeScanCode();
-
-    if (keycode == 54)
-    {
-        text = "RShift";
-        zxio_release_key (MATRIX_KEY_SHIFT_IDX);
-        shift_state = 0;
-    }
-    else
-    {
-        text = mapkey (keycode);
-
-        if (key[0] != 0xFF)
-        {
-            zxio_release_key (key[0]);
-
-            if (key[1] != 0xFF)
-            {
-                zxio_release_key (key[1]);
-            }
-        }
-    }
-
-    if (text)
-    {
-        sprintf (buf, "Released %s %u", text, keycode);
-    }
-    else
-    {
-        sprintf (buf, "Released %u", keycode);
-    }
-    keypressLabel->setText(buf);
-    // printf ("%s\n", buf); fflush (stdout);
-}
-
-#else // no QT
-
+#include <string.h>
 #include "keypress.h"
 #include "ps2key.h"
 #include "z80.h"
@@ -939,6 +59,15 @@ void KeyPress::keyReleaseEvent(QKeyEvent *event)
 
 static uint8_t  key[2];
 static uint8_t  rshift_state;                                                       // right SHIFT pressed
+
+/*-------------------------------------------------------------------------------------------------------------------------------------------
+ * Several PS/2 keys can map to the same ZX matrix key (e.g. SHIFT, SYMBOL SHIFT), and the mapping of a key depends on the state of
+ * the right SHIFT key. So we remember per scancode which matrix keys were pressed, and count how often a matrix key is pressed.
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+static uint8_t  pressed_keys[PS2KEY_SCANCODE_MASK + 1][2];                                  // matrix keys pressed by scancode (0xFF = none)
+static uint8_t  key_pressed_cnt[256];                                                      // how often a matrix key is currently pressed
+static uint8_t  pressed_keys_initialized;
 uint8_t         joystick_type = JOYSTICK_KEMPSTON;
 const char *    joystick_names[N_JOYSTICKS] =
 {
@@ -1499,6 +628,87 @@ mapkey (uint16_t scancode)
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
+ * matrix_key_press () / matrix_key_release () - press/release matrix key, count multiple presses
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+static void
+matrix_key_press (uint8_t matrixkey)
+{
+    if (key_pressed_cnt[matrixkey] == 0)
+    {
+        zxio_press_key (matrixkey);
+    }
+
+    if (key_pressed_cnt[matrixkey] < 0xFF)
+    {
+        key_pressed_cnt[matrixkey]++;
+    }
+}
+
+static void
+matrix_key_release (uint8_t matrixkey)
+{
+    if (key_pressed_cnt[matrixkey] > 0)
+    {
+        key_pressed_cnt[matrixkey]--;
+
+        if (key_pressed_cnt[matrixkey] == 0)
+        {
+            zxio_release_key (matrixkey);
+        }
+    }
+}
+
+/*-------------------------------------------------------------------------------------------------------------------------------------------
+ * release_scancode () - release all matrix keys pressed by scancode
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+static void
+release_scancode (uint16_t scancode)
+{
+    uint16_t    idx = scancode & PS2KEY_SCANCODE_MASK;
+    uint8_t     i;
+
+    for (i = 0; i < 2; i++)
+    {
+        if (pressed_keys[idx][i] != MATRIX_KEY_NONE)
+        {
+            matrix_key_release (pressed_keys[idx][i]);
+            pressed_keys[idx][i] = MATRIX_KEY_NONE;
+        }
+    }
+}
+
+/*-------------------------------------------------------------------------------------------------------------------------------------------
+ * function keys F1 - F3 redraw the display, so they must not be handled in interrupt context (PS/2 keyboard).
+ * keypressed () only stores the key, keypress_process_deferred () handles it later in main context.
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+static volatile uint16_t       deferred_function_key = SCANCODE_NONE;
+
+/*-------------------------------------------------------------------------------------------------------------------------------------------
+ * keypress_process_deferred () - handle function keys stored by keypressed ()
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+void
+keypress_process_deferred (void)
+{
+    uint16_t    scancode = deferred_function_key;
+
+    if (scancode != SCANCODE_NONE)
+    {
+        deferred_function_key = SCANCODE_NONE;
+
+        switch (scancode)
+        {
+            case SCANCODE_F1:   zxscr_next_display_orientation ();  break;
+            case SCANCODE_F2:   zxscr_next_display_rgb_order ();    break;
+            case SCANCODE_F3:   z80_next_turbo_mode ();             break;
+        }
+    }
+}
+
+/*-------------------------------------------------------------------------------------------------------------------------------------------
  * keypressed () - handle key pressed
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
@@ -1514,29 +724,30 @@ keypressed (uint16_t scancode)
         ps2key_setmode (PS2KEY_GET_MODE);
         z80_leave_focus ();
     }
-    else if (scancode == SCANCODE_F1)
-    {
-        zxscr_next_display_orientation ();
-    }
-    else if (scancode == SCANCODE_F2)
-    {
-        zxscr_next_display_rgb_order ();
-    }
-    else if (scancode == SCANCODE_F3)
-    {
-        z80_next_turbo_mode ();
+    else if (scancode == SCANCODE_F1 || scancode == SCANCODE_F2 || scancode == SCANCODE_F3)
+    {                                                                               // may be called in interrupt context: don't touch the display here
+        deferred_function_key = scancode;
     }
     else
     {
+        uint16_t    idx = scancode & PS2KEY_SCANCODE_MASK;
+        uint8_t     i;
+
+        if (! pressed_keys_initialized)
+        {
+            memset (pressed_keys, MATRIX_KEY_NONE, sizeof (pressed_keys));
+            pressed_keys_initialized = 1;
+        }
+
+        release_scancode (scancode);                                                // key pressed twice without release: release old keys first
         mapkey (scancode);
 
-        if (key[0] != MATRIX_KEY_NONE)
+        for (i = 0; i < 2; i++)
         {
-            zxio_press_key (key[0]);
-
-            if (key[1] != MATRIX_KEY_NONE)
+            if (key[i] != MATRIX_KEY_NONE)
             {
-                zxio_press_key (key[1]);
+                pressed_keys[idx][i] = key[i];
+                matrix_key_press (key[i]);
             }
         }
     }
@@ -1551,22 +762,11 @@ keyreleased (uint16_t scancode)
 {
     if (scancode == SCANCODE_RSHFT)
     {
-        zxio_release_key (MATRIX_KEY_SHIFT_IDX);
         rshift_state = 0;
     }
-    else
+    else if (pressed_keys_initialized)
     {
-        mapkey (scancode);
-
-        if (key[0] != MATRIX_KEY_NONE)
-        {
-            zxio_release_key (key[0]);
-
-            if (key[1] != MATRIX_KEY_NONE)
-            {
-                zxio_release_key (key[1]);
-            }
-        }
+        release_scancode (scancode);                                                // release the keys which were pressed with this scancode
     }
 }
 
@@ -1588,4 +788,3 @@ keypress (uint16_t scancode)
     }
 }
 
-#endif // QT

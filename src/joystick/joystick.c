@@ -42,6 +42,12 @@
 uint_fast8_t            joystick_state      = JOYSTICK_STATE_IDLE;
 uint_fast8_t            joystick_is_online  = 0;
 
+#define JOYSTICK_TIMEOUT_UPTIME     2500                                // 50 msec in units of 20 usec (uptime)
+#define JOYSTICK_MAX_TIMEOUTS       3                                   // after 3 timeouts in a row the device is regarded as removed
+
+static uint32_t           joystick_start_time;                                // uptime at start of transmission
+static uint_fast8_t        joystick_n_timeouts;                                // number of timeouts in a row
+
 /*-------------------------------------------------------------------------------------------------------------------------------------------
  * gamepad_decode_buttons() - decode gamepad button data
  *-------------------------------------------------------------------------------------------------------------------------------------------
@@ -123,18 +129,41 @@ gamepad_decode_buttons (void)
         buttons |= JOYSTICK_FIRE;
     }
 
-    if (wii_data.buttons & WII_BUTTON_MINUS_MASK)                       // Select (-) ---> change turbo speed
-    {
-        z80_next_turbo_mode ();
-    }
-    if (wii_data.buttons & WII_BUTTON_HOME_MASK)                        // Home ---> Menu
-    {
-        ps2key_setmode (PS2KEY_GET_MODE);
-        z80_leave_focus ();
-    }
-    else if (wii_data.buttons & WII_BUTTON_PLUS_MASK)                  // Start (+) ---> Z80 reset
-    {
-        z80_reset ();
+    {                                                                   // function buttons: react only once per press (edge detection)
+        static uint_fast8_t last_function_buttons = 0;
+        uint_fast8_t        function_buttons = 0;
+        uint_fast8_t        pressed;
+
+        if (wii_data.buttons & WII_BUTTON_MINUS_MASK)
+        {
+            function_buttons |= 0x01;
+        }
+        if (wii_data.buttons & WII_BUTTON_HOME_MASK)
+        {
+            function_buttons |= 0x02;
+        }
+        if (wii_data.buttons & WII_BUTTON_PLUS_MASK)
+        {
+            function_buttons |= 0x04;
+        }
+
+        pressed = function_buttons & ~last_function_buttons;
+        last_function_buttons = function_buttons;
+
+        if (pressed & 0x01)                                             // Select (-) ---> change turbo speed
+        {
+            z80_next_turbo_mode ();
+        }
+
+        if (pressed & 0x02)                                             // Home ---> Menu
+        {
+            ps2key_setmode (PS2KEY_GET_MODE);
+            z80_leave_focus ();
+        }
+        else if (pressed & 0x04)                                        // Start (+) ---> Z80 reset
+        {
+            z80_reset ();
+        }
     }
 
     return buttons;
@@ -149,16 +178,6 @@ gamepad_to_scancode (void)
 {
     uint_fast16_t           scancode = SCANCODE_NONE;
 
-static uint_fast8_t x = 0;
-x++;
-if (x < 3)
-{
-    console_printf ("lx=%d\r\n", wii_data.lx);
-    console_printf ("ly=%d\r\n", wii_data.ly);
-    console_printf ("rx=%d\r\n", wii_data.rx);
-    console_printf ("ry=%d\r\n", wii_data.ry);
-    console_printf ("btn=%04X\r\n", wii_data.buttons);
-}
     if (wii_data.lx > WII_GAMEPAD_LX_RIGHT_VALUE)
     {
         scancode = SCANCODE_R_ARROW;
@@ -335,21 +354,15 @@ joystick_to_scancode (void)
  * joystick_decode_data() - decode joystick data
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
+static uint_fast8_t     last_buttons = 0;
+
+/*-------------------------------------------------------------------------------------------------------------------------------------------
+ * joystick_apply_buttons() - press/release ZX keys according to joystick buttons
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
 static void
-joystick_decode_data (void)
+joystick_apply_buttons (uint_fast8_t buttons)
 {
-    static uint_fast8_t     last_buttons = 0;
-    uint_fast8_t            buttons;
-
-    if (wii_type == WII_TYPE_GAMEPAD)
-    {
-        buttons = gamepad_decode_buttons ();
-    }
-    else
-    {
-        buttons = nunchuk_decode_buttons ();
-    }
-
     if (last_buttons != buttons)
     {
         uint_fast8_t changed_buttons = last_buttons ^ buttons;
@@ -476,7 +489,27 @@ joystick_decode_data (void)
 
         last_buttons = buttons;
     }
+}
 
+/*-------------------------------------------------------------------------------------------------------------------------------------------
+ * joystick_decode_data() - decode joystick data
+ *-------------------------------------------------------------------------------------------------------------------------------------------
+ */
+static void
+joystick_decode_data (void)
+{
+    uint_fast8_t    buttons;
+
+    if (wii_type == WII_TYPE_GAMEPAD)
+    {
+        buttons = gamepad_decode_buttons ();
+    }
+    else
+    {
+        buttons = nunchuk_decode_buttons ();
+    }
+
+    joystick_apply_buttons (buttons);
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
@@ -492,6 +525,8 @@ joystick_finished_transmission (uint_fast8_t do_decode)
     {
         if (wii_finished_transmission ())
         {
+            joystick_n_timeouts = 0;
+
             if (do_decode)
             {
                 joystick_decode_data ();
@@ -499,6 +534,19 @@ joystick_finished_transmission (uint_fast8_t do_decode)
 
             joystick_state = JOYSTICK_STATE_IDLE;
             rtc = 1;
+        }
+        else if (uptime - joystick_start_time > JOYSTICK_TIMEOUT_UPTIME)        // transmission hangs, e.g. device removed
+        {
+            wii_abort_transmission ();
+            joystick_state = JOYSTICK_STATE_IDLE;
+            joystick_n_timeouts++;
+
+            if (joystick_n_timeouts >= JOYSTICK_MAX_TIMEOUTS)                   // give up: device is gone
+            {
+                joystick_is_online = 0;
+                joystick_apply_buttons (0);                                     // release all keys pressed by joystick
+                console_puts ("Wii device lost\r\n");
+            }
         }
     }
     return rtc;
@@ -517,6 +565,7 @@ joystick_start_transmission (void)
     {
         if (wii_start_transmission ())
         {
+            joystick_start_time = uptime;
             joystick_state = JOYSTICK_STATE_BUSY;
             rtc = 1;
         }

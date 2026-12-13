@@ -45,6 +45,7 @@ extern uint8_t *                    steccy_rombankptr[2];                       
 extern uint8_t *                    steccy_rambankptr[8];                                   // ptr to 8 RAM banks
 
 extern uint8_t *                    steccy_bankptr[4];                                      // 4 banks active
+extern uint8_t *                    zx_ram_screen_bank_ptr;                                 // RAM bank currently displayed: bank 5 or bank 7 (shadow screen)
 extern uint_fast8_t                 zx_ram_shadow_display;
 extern uint_fast8_t                 zx_ram_memory_paging_disabled;
 
@@ -80,7 +81,7 @@ uint8_t                             zx_ram_get_8 (uint16_t addr);
  * zx_ram_set_8 () - store 8 bit value into RAM
  *------------------------------------------------------------------------------------------------------------------------
  */
-#if defined QT_CORE_LIB || defined DEBUG
+#if defined DEBUG
 extern void                         zx_ram_set_8 (uint16_t addr, uint8_t value);
 #else
 #define zx_ram_set_8(a,v)                                               \
@@ -89,6 +90,12 @@ do                                                                      \
     if ((a) >= ZX_RAM_BEGIN)                                            \
     {                                                                   \
         if ((a) < ZX_SPECTRUM_NON_VIDEO_RAM_START_ADDR)                 \
+        {                                                               \
+            video_ram_changed = 1;                                      \
+        }                                                               \
+        else if ((a) >= 0xC000 &&                                       \
+                 ((a) & 0x3FFF) < (ZX_SPECTRUM_NON_VIDEO_RAM_START_ADDR - ZX_RAM_BEGIN) && \
+                 steccy_bankptr[3] == zx_ram_screen_bank_ptr)           \
         {                                                               \
             video_ram_changed = 1;                                      \
         }                                                               \

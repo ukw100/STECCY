@@ -28,15 +28,6 @@
 #define Z80_H
 #include <stdint.h>
 
-#ifdef QT_CORE_LIB                                                  // C++
-#define CHAR(x)             char(x)
-#define INT8_T(x)           int8_t(x)
-#define UINT8_T(x)          uint8_t(x)
-#define INT_FAST8_T(x)      int_fast8_t(x)
-#define UINT_FAST8_T(x)     uint_fast8_t(x)
-#define UINT16_T(x)         uint16_t(x)
-#define UINT32_T(x)         uint32_t(x)
-#else                                                               // pure C
 #define CHAR(x)             ((char) (x))
 #define INT8_T(x)           ((int8_t) (x))
 #define UINT8_T(x)          ((uint8_t) (x))
@@ -45,7 +36,6 @@
 #define UINT16_T(x)         ((uint16_t) (x))
 #define UINT32_T(x)         ((uint32_t) (x))
 #define nullptr             ((void *) 0)
-#endif
 
 // high nibble: address line, low nibble: column
 #define MATRIX_KEY_SHIFT_IDX        0x00
@@ -151,25 +141,11 @@ extern uint_fast8_t             z80_display_cached;
 #endif
 
 /*------------------------------------------------------------------------------------------------------------------------
- * QT specific stuff
+ * emulator entry points
  *------------------------------------------------------------------------------------------------------------------------
 */
-#ifdef QT_CORE_LIB
-#include <QThread>
-
-class z80Thread : public QThread
-{
-    Q_OBJECT
-private:
-    void run();
-};
-
-extern int              zx_spectrum (int argc, char **argv);
-
-#else
 extern void             zx_spectrum (void);
 extern void             z80 (void);
-#endif
 
 extern uint_fast8_t     z80_user_cancelled_load;
 
@@ -178,7 +154,9 @@ extern uint_fast8_t     z80_user_cancelled_load;
  *------------------------------------------------------------------------------------------------------------------------
 */
 extern void             z80_reset (void);
+#if defined FRAMEBUFFER || defined X11
 extern void             z80_pause (void);
+#endif
 extern void             z80_leave_focus (void);
 extern void             z80_enter_focus (void);
 extern void             z80_next_display_orientation (void);
@@ -191,6 +169,9 @@ extern uint_fast8_t     z80_get_rom_hooks (void);
 extern char *           z80_get_poke_file (void);
 extern void             z80_load_rom (const char * fname);
 extern void             z80_set_fname_load (const char * fname);
+#ifdef STECCY_SOUND
+extern uint32_t         z80_get_clockcycles (void);
+#endif
 extern void             z80_close_fname_load (void);
 extern void             z80_set_fname_save (const char * fname);
 extern void             z80_close_fname_save (void);

@@ -59,6 +59,7 @@ extern void             i2c1_dma_init (uint8_t * sndbuf, uint8_t * recbuf);
 extern uint_fast8_t     i2c1_dma_start (uint_fast8_t slave_addr, uint_fast8_t sndlen, uint_fast8_t reclen);
 extern uint_fast8_t     i2c1_dma_write (uint_fast8_t slave_addr, uint_fast8_t sndlen);
 extern uint_fast8_t     i2c1_dma_read (uint_fast8_t slave_addr, uint_fast8_t reclen);
+extern void             i2c1_dma_abort (void);
 
 // polling functions:
 extern int_fast16_t     i2c1_read (uint_fast8_t, uint8_t *, uint_fast16_t);

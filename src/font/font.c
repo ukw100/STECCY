@@ -165,15 +165,20 @@ draw_letter (unsigned char ch, uint_fast16_t y, uint_fast16_t x, uint_fast16_t f
     uint_fast8_t    bytes_per_row;
     uint_fast8_t    bits_per_row;
     uint_fast16_t   current_row;
+#if !defined (SSD1963)
     uint_fast16_t   py;
+#endif
 
     bytes_per_row   = BYTES_PER_ROW;
     bits_per_row    = BITS_PER_ROW;
     current_row     = bytes_per_row * font_heights[current_font] * ch;
     idx             = 0;
 
-    if (y + font_heights[current_font] < TFT_HEIGHT && x + font_widths[current_font] < TFT_WIDTH)
+    if (y + font_heights[current_font] <= TFT_HEIGHT && x + font_widths[current_font] <= TFT_WIDTH)
     {
+#if defined (SSD1963)                                                                         // SSD1963 fills a rectangle row by row: one area for the complete letter
+        tft_set_area (x, x + font_widths[current_font] - 1, y, y + font_heights[current_font] - 1);
+#endif
         for (yy = 0; yy < font_heights[current_font]; yy++)
         {
             font_line = 0;
@@ -184,9 +189,10 @@ draw_letter (unsigned char ch, uint_fast16_t y, uint_fast16_t x, uint_fast16_t f
                 idx++;
             }
 
+#if !defined (SSD1963)                                                                      // ILI9341 fills a rectangle column by column: one area per row
             py = y + yy;
-
             tft_set_area (x, x + font_widths[current_font] - 1, py, py);
+#endif
 
             for (xx = 0, ii = bits_per_row - 1; xx < font_widths[current_font]; xx++, ii--)
             {

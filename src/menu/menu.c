@@ -384,7 +384,7 @@ menu_wait_until_joystick_released (void)
 {
     if (joystick_is_online)
     {
-        while (1)
+        while (joystick_is_online)                                                      // joystick_is_online is reset if device does not answer
         {
             if (joystick_state == JOYSTICK_STATE_IDLE)
             {
@@ -446,7 +446,7 @@ menu_handle_sub_menu (FILE * poke_fp)
         {
             case SCANCODE_D_ARROW:
             {
-                if (activeitem < n_subentries - 1)
+                if (activeitem + 1 < n_subentries)                                      // no "n_subentries - 1": would wrap if list is empty
                 {
                     activeitem++;
 
@@ -464,6 +464,11 @@ menu_handle_sub_menu (FILE * poke_fp)
             {
                 uint_fast8_t newitem = activeitem + SUB_MENU_ENTRIES;
 
+                if (n_subentries == 0)                                                  // empty list: nothing to do
+                {
+                    break;
+                }
+
                 if (newitem >= n_subentries)
                 {
                     newitem = n_subentries - 1;
@@ -473,7 +478,11 @@ menu_handle_sub_menu (FILE * poke_fp)
                 {
                     offsetidx += newitem - activeitem;
 
-                    if (offsetidx > n_subentries - SUB_MENU_ENTRIES)
+                    if (n_subentries <= SUB_MENU_ENTRIES)                               // whole list fits on screen
+                    {
+                        offsetidx = 0;
+                    }
+                    else if (offsetidx > n_subentries - SUB_MENU_ENTRIES)
                     {
                         offsetidx = n_subentries - SUB_MENU_ENTRIES;
                     }
@@ -533,8 +542,11 @@ menu_handle_sub_menu (FILE * poke_fp)
             case SCANCODE_SPACE:
             {
                 // printf ("activeitem = %d\r\n", activeitem);
-                entry_idx = activeitem;
-                do_break = 1;
+                if (n_subentries > 0)                                                   // empty list: nothing to select
+                {
+                    entry_idx = activeitem;
+                    do_break = 1;
+                }
                 break;
             }
         }
@@ -806,7 +818,7 @@ draw_input_fname_field (uint_fast16_t x, uint_fast16_t y, char * fname_buf)
 static char *
 menu_save (uint8_t is_snapshot)
 {
-    static char     fname_buf[MAX_FNAME_INPUT_LEN + 1];                                     // static, is return value!
+    static char     fname_buf[MAX_FNAME_INPUT_LEN + 4 + 1];                                 // static, is return value! +4: ".z80" / ".tzx"
     uint_fast8_t    do_break    = 0;
     uint_fast16_t   scancode;
     uint_fast8_t    len;

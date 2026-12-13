@@ -39,6 +39,9 @@
 #endif
 
 #include "z80.h"
+#ifdef STECCY_SOUND
+#include "lxsound.h"
+#endif
 
 #if defined FRAMEBUFFER
 #include <pthread.h>
@@ -97,7 +100,13 @@ x11_main (int argc, char ** argv)
     }
 
     signal (SIGTERM, sigcatch);
+#ifdef STECCY_SOUND
+    sound_init ();
+#endif
     zx_spectrum ();
+#ifdef STECCY_SOUND
+    sound_deinit ();
+#endif
 
     x11_deinit ();
     return 0;
@@ -136,7 +145,13 @@ fb_main (int argc, char ** argv)
     if (err == 0)
     {
         signal (SIGTERM, sigcatch);
+#ifdef STECCY_SOUND
+        sound_init ();
+#endif
         zx_spectrum ();
+#ifdef STECCY_SOUND
+        sound_deinit ();
+#endif
     }
     else
     {

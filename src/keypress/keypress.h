@@ -33,41 +33,6 @@
 #define JOYSTICK_KEMPSTON       3                                                   // kempston joystick
 #define N_JOYSTICKS             4
 
-#ifdef QT_CORE_LIB                                                                  // QT version
-
-#include <QWidget>
-#include <QtGui>
-#include <QVBoxLayout>
-#include <qlabel.h>
-#include <stdint.h>
-
-class KeyPress : public QWidget
-{
-    Q_OBJECT
-public:
-    KeyPress(QWidget * parent);
-
-protected:
-    void keyPressEvent(QKeyEvent *);
-    void keyReleaseEvent(QKeyEvent *);
-
-private:
-    const char *    mapkey(unsigned int keycode);
-    uint8_t         key[2];
-    QLabel *        keypressLabel;
-    QLabel *        joystickLabel;
-    uint8_t         shift_state     = 0;
-    uint8_t         joystick_type   = JOYSTICK_KEMPSTON;
-    const char *    jostick_names[N_JOYSTICKS] =
-    {
-        "Cursor Joystick",
-        "Sinclair Joystick 1",
-        "Sinclair Joystick 2",
-        "Kempston Joystick",
-    };
-};
-
-#else // not QT
 
 #include <stdint.h>
 
@@ -75,7 +40,7 @@ extern uint8_t                  joystick_type;
 extern const char *             joystick_names[N_JOYSTICKS];
 
 extern void                     keypress (uint16_t);
+extern void                     keypress_process_deferred (void);
 
-#endif // QT
 
 #endif // KEYPRESS_H

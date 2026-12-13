@@ -523,7 +523,6 @@ ili9341_memory_access_control (void)
 
     ili9341_write_command(ILI9341_MEMORY_ACCESS_CONTROL);
     ili9341_write_data (madctl);
-    ili9341_write_command(ILI9341_MEMORY_ACCESS_CONTROL);
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------

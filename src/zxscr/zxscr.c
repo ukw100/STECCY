@@ -32,10 +32,7 @@
 #include "zxram.h"
 #include "zxscr.h"
 
-#if defined QT_CORE_LIB
-#include "mywindow.h"
-static MyWidget *                   myw;
-#elif defined STM32F4XX
+#if defined STM32F4XX
 #include "tft.h"
 #include "font.h"
 #include "wii-gamepad.h"
@@ -44,17 +41,11 @@ static MyWidget *                   myw;
 #include "lxfont.h"
 #endif
 
-#ifdef QT_CORE_LIB
-volatile uint16_t           video_ram_blocked_at    = 0x0000;               // address of video ram currently blocked
-volatile uint8_t            attr_ram_blocked        = 0;                    // flag: attribute ram currently blocked
-volatile uint8_t            video_ram_changed       = 1;                    // flag: video ram changed
-#else
 uint8_t                     video_ram_changed       = 1;                    // flag: video ram changed
 
 #if defined FRAMEBUFFER || defined X11
 #define STATUS_Y            (zx_display_height - 14)
 #define STATUS_END_X        (zx_display_width - 1)
-#endif
 #endif
 
 /*------------------------------------------------------------------------------------------------------------------------
@@ -67,207 +58,7 @@ uint8_t                     zx_border_color;                                // c
  * ZX Spectrum colors
  *------------------------------------------------------------------------------------------------------------------------
  */
-#ifdef QT_CORE_LIB
-static uint8_t rgbvalues[16][3] =
-{
-    { 0x00, 0x00, 0x00 },                            // black
-    { 0x00, 0x00, 0xF0 },                            // blue
-    { 0xF0, 0x00, 0x00 },                            // red
-    { 0xF0, 0x00, 0xF0 },                            // magenta
-    { 0x00, 0xF0, 0x00 },                            // green
-    { 0x00, 0xF0, 0xF0 },                            // cyan
-    { 0xF0, 0xF0, 0x00 },                            // yellow
-    { 0xF0, 0xF0, 0xF0 },                            // white
-
-    { 0x00, 0x00, 0x00 },                            // black
-    { 0x00, 0x00, 0xFF },                            // blue
-    { 0xFF, 0x00, 0x00 },                            // red
-    { 0xFF, 0x00, 0xFF },                            // magenta
-    { 0x00, 0xFF, 0x00 },                            // green
-    { 0x00, 0xFF, 0xFF },                            // cyan
-    { 0xFF, 0xFF, 0x00 },                            // yellow
-    { 0xFF, 0xFF, 0xFF },                            // white
-};
-
-/*------------------------------------------------------------------------------------------------------------------------
- * zxscr_update_display - update display
- *
- * screen memory layout:
- * 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0
- * 0  1  0  y7 y6 y2 y1 y0 y5 y4 y3 x4 x3 x2 x1 x0
- *------------------------------------------------------------------------------------------------------------------------
- */
-#define ZXSCR_ZOOM        2
-
-void
-zxscr_init_display (void)
-{
-    myw = new MyWidget();
-    myw->show ();
-}
-
-void
-zxscr_update_display (void)
-{
-    static uint8_t  shadow_display[6144];
-    static uint8_t  shadow_attr[768];
-    static uint8_t  counter;
-    static uint8_t  inverse;
-    static uint8_t  last_zx_border_color = 0xFF;
-    uint16_t        addr;
-    uint16_t        attr_addr;
-    uint16_t        r;
-    uint16_t        row;
-    uint16_t        col;
-    uint8_t         value;
-    uint8_t         attr;
-    uint8_t         ink;
-    uint8_t         paper;
-    uint8_t         video_ram_changed_copy;
-    static uint8_t  called;
-
-    video_ram_changed_copy = video_ram_changed;                             // use a local value, because other task changes it
-    video_ram_changed = 1;
-
-    counter++;
-
-    if (counter == 16)                                                      // change every 16/25 = 32/50 seconds bg and fg
-    {
-        inverse = inverse ? 0 : 1;
-        counter = 0;
-    }
-
-    if (last_zx_border_color != zx_border_color)
-    {
-        uint16_t    y;
-        uint16_t    x;
-        QRgb        rgb = qRgb(rgbvalues[zx_border_color][0], rgbvalues[zx_border_color][1], rgbvalues[zx_border_color][2]);
-
-        for (y = 0; y < ZX_SPECTRUM_BORDER_SIZE; y++)
-        {
-            for (x = 0; x < ZXSCR_ZOOM * ZX_SPECTRUM_DISPLAY_COLUMNS + ZXSCR_ZOOM * ZX_SPECTRUM_BORDER_SIZE; x++)
-            {
-                myw->image->setPixel(x, y, rgb);
-            }
-        }
-
-        for (y = ZX_SPECTRUM_BORDER_SIZE; y < ZXSCR_ZOOM * ZX_SPECTRUM_DISPLAY_ROWS + ZX_SPECTRUM_BORDER_SIZE; y++)
-        {
-            for (x = 0; x < ZX_SPECTRUM_BORDER_SIZE; x++)
-            {
-                myw->image->setPixel(x, y, rgb);
-                myw->image->setPixel(x + ZXSCR_ZOOM * ZX_SPECTRUM_DISPLAY_COLUMNS + ZX_SPECTRUM_BORDER_SIZE, y, rgb);
-            }
-        }
-
-        for (y = ZXSCR_ZOOM * ZX_SPECTRUM_DISPLAY_ROWS + ZX_SPECTRUM_BORDER_SIZE;
-             y < ZXSCR_ZOOM * ZX_SPECTRUM_DISPLAY_ROWS + ZXSCR_ZOOM * ZX_SPECTRUM_BORDER_SIZE;
-             y++)
-        {
-            for (x = 0; x < ZXSCR_ZOOM * ZX_SPECTRUM_DISPLAY_COLUMNS + ZXSCR_ZOOM * ZX_SPECTRUM_BORDER_SIZE; x++)
-            {
-                myw->image->setPixel(x, y, rgb);
-            }
-        }
-
-        last_zx_border_color = zx_border_color;
-    }
-
-    if (counter != 0 && ! video_ram_changed_copy)                                       // no flash inverting and no video ram content changed
-    {
-        return;
-    }
-
-    attr_ram_blocked = 1;
-
-    addr = ZX_SPECTRUM_DISPLAY_START_ADDRESS;
-
-    for (r = 0; r < ZX_SPECTRUM_DISPLAY_ROWS; r++)
-    {
-        row         = ((addr & 0x0700) >> 8) | ((addr & 0x00E0) >> 2) | ((addr & 0x1800) >> 5);
-        attr_addr   = UINT16_T (ZX_SPECTRUM_ATTRIBUTES_START_ADDR + (((row >> 3) << 5)));
-
-        for (col = 0; col < ZX_SPECTRUM_DISPLAY_COLUMNS; col += 8, addr++, attr_addr++)
-        {
-            QRgb        rgbset;
-            QRgb        rgbreset;
-            uint16_t    mask = 0x80;
-            uint16_t    idx;
-
-            video_ram_blocked_at = addr;
-
-            value   = zx_ram_get_screen_8(addr);
-            attr    = zx_ram_get_screen_8(attr_addr);
-
-            if (called &&                                                                   // ram initialized?
-                value == shadow_display[addr - ZX_SPECTRUM_DISPLAY_START_ADDRESS] &&        // value not changed?
-                attr  == shadow_attr[attr_addr - ZX_SPECTRUM_ATTRIBUTES_START_ADDR])        // attr not changed?
-            {
-                if (counter != 0 || ! (attr & FLASH_MASK))                                  // no flash inverting
-                {                                                                           // and no flash attribute
-                    continue;                                                               // skip update
-                }
-            }
-
-            shadow_display[addr - ZX_SPECTRUM_DISPLAY_START_ADDRESS] = value;
-
-            if (attr & FLASH_MASK)
-            {
-                if (inverse)
-                {
-                    ink     = (attr & PAPER_MASK) >> 3;
-                    paper   = (attr & INK_MASK) >> 0;
-                }
-                else
-                {
-                    paper   = (attr & PAPER_MASK) >> 3;
-                    ink     = (attr & INK_MASK) >> 0;
-                }
-            }
-            else
-            {
-                paper   = (attr & PAPER_MASK) >> 3;
-                ink     = (attr & INK_MASK) >> 0;
-            }
-
-            if (attr & BOLD_MASK)
-            {
-                paper += 8;
-                ink += 8;
-            }
-
-            rgbset      = qRgb(rgbvalues[ink][0], rgbvalues[ink][1], rgbvalues[ink][2]);
-            rgbreset    = qRgb(rgbvalues[paper][0], rgbvalues[paper][1], rgbvalues[paper][2]);
-
-            for (idx = 0; idx < 8; idx++)
-            {
-                if (value & mask)
-                {
-                    myw->image->setPixel(ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * (col + idx),      ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * row,     rgbset);
-                    myw->image->setPixel(ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * (col + idx) + 1,  ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * row,     rgbset);
-                    myw->image->setPixel(ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * (col + idx),      ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * row + 1, rgbset);
-                    myw->image->setPixel(ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * (col + idx) + 1 , ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * row + 1, rgbset);
-                }
-                else
-                {
-                    myw->image->setPixel(ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * (col + idx),      ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * row,     rgbreset);
-                    myw->image->setPixel(ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * (col + idx) + 1,  ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * row,     rgbreset);
-                    myw->image->setPixel(ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * (col + idx),      ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * row + 1, rgbreset);
-                    myw->image->setPixel(ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * (col + idx) + 1 , ZX_SPECTRUM_BORDER_SIZE + ZXSCR_ZOOM * row + 1, rgbreset);
-                }
-
-                mask >>= 1;
-            }
-        }
-    }
-
-    video_ram_blocked_at = 0x000;
-    memcpy (shadow_attr,  zx_ram_screen_addr(ZX_SPECTRUM_ATTRIBUTES_START_ADDR), 768);
-    attr_ram_blocked = 0;
-    called = 1;
-}
-
-#elif defined STM32F4XX
+#if defined STM32F4XX
 
 static uint16_t rgb565values[16] =
 {
@@ -438,20 +229,26 @@ zxscr_update_display (void)
             }
             else
             {
-                for (idx = 0; idx < 8; idx++)
-                {
-                    if (value & mask)
-                    {
-                        tft_fill_rectangle (x, y, x + 1, y + 1, rgb565values[ink]);
-                    }
-                    else
-                    {
-                        tft_fill_rectangle (x, y, x + 1, y + 1, rgb565values[paper]);
-                    }
+                uint16_t    ink565      = rgb565values[ink];
+                uint16_t    paper565    = rgb565values[paper];
 
-                    x += ZXSCR_ZOOM;
-                    mask >>= 1;
+                tft_set_area (x, x + (8 * ZXSCR_ZOOM - 1), y, y + (ZXSCR_ZOOM - 1));       // one area for 8 x ZOOM pixels, data is written row by row
+
+                for (idx = 0; idx < ZXSCR_ZOOM; idx++)                                      // ZOOM rows with identical content
+                {
+                    for (mask = 0x80; mask; mask >>= 1)
+                    {
+                        uint16_t    color565 = (value & mask) ? ink565 : paper565;
+                        uint16_t    zcol;
+
+                        for (zcol = 0; zcol < ZXSCR_ZOOM; zcol++)
+                        {
+                            tft_write_data (color565);
+                        }
+                    }
                 }
+
+                x += 8 * ZXSCR_ZOOM;
             }
         }
     }

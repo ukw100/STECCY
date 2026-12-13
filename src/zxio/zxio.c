@@ -35,6 +35,11 @@
 #include "zxio.h"
 #include "zxkbd.h"
 
+#ifdef STECCY_SOUND
+#include "lxsound.h"
+#include "lxay.h"
+#endif
+
 #if defined (STM32F4XX)
 #include "board-led.h"
 #include "speaker.h"
@@ -181,6 +186,10 @@ zxio_out_port (uint8_t hi, uint8_t lo, uint8_t value)                           
     {
         zx_border_color = value & ZX_BORDER_MASK;
 
+#ifdef STECCY_SOUND
+        sound_speaker ((value & ZX_SPEAKER_MASK) ? 1 : 0, z80_get_clockcycles ());
+#endif
+
 #ifdef STM32F4XX
         static uint_fast8_t  last_speaker_value = 0;
 
@@ -226,6 +235,22 @@ zxio_out_port (uint8_t hi, uint8_t lo, uint8_t value)                           
             z80_set_rom_hooks  ((value & 0x02) ? 0 : 1);
         }
     }
+#ifdef STECCY_SOUND
+    else if ((hi & 0x80) && lo == 0xFD)                                     // AY-3-8912, only 128K
+    {
+        if (z80_romsize != 0x4000)
+        {
+            if (hi & 0x40)                                                  // port 0xFFFD: select register
+            {
+                ay_select (value);
+            }
+            else                                                            // port 0xBFFD: write register
+            {
+                sound_ay_write (value, z80_get_clockcycles ());
+            }
+        }
+    }
+#endif
     else if (hi == 0x7F && lo == 0xFD)
     {
         if (! zx_ram_memory_paging_disabled)
@@ -258,6 +283,16 @@ zxio_out_port (uint8_t hi, uint8_t lo, uint8_t value)                           
                 }
 #endif
                 zx_ram_shadow_display = 0;
+            }
+
+            {
+                uint8_t * screen_ptr = zx_ram_shadow_display ? steccy_rambankptr[7] : steccy_rambankptr[5];
+
+                if (screen_ptr != zx_ram_screen_bank_ptr)                   // displayed screen changed: redraw
+                {
+                    zx_ram_screen_bank_ptr = screen_ptr;
+                    video_ram_changed = 1;
+                }
             }
 
             if (value & 0x10)
@@ -337,6 +372,12 @@ zxio_in_port (uint8_t hi, uint8_t lo)
             }
         }
     }
+#ifdef STECCY_SOUND
+    else if (lo == 0xFD && (hi & 0xC0) == 0xC0 && z80_romsize != 0x4000)    // port 0xFFFD: read AY register
+    {
+        rtc = ay_read ();
+    }
+#endif
     else if (lo == KEMPSTON_PORT)
     {
         rtc = kempston_value;

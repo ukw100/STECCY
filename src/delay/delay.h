@@ -43,11 +43,9 @@
 
 #define DELAY_DEFAULT_RESOLUTION        DELAY_RESOLUTION_100_US
 
-extern volatile uint32_t                delay_counter;              // counts down in units of resolution
-
-extern void delay_usec (uint32_t);                                  // delay of n usec, only reasonable if resolution is 1us or 5us
+extern void delay_usec (uint32_t);                                  // delay of n usec
 extern void delay_msec (uint32_t);                                  // delay of n msec
 extern void delay_sec  (uint32_t);                                  // delay of n sec
-extern void delay_init (uint_fast8_t);                              // init delay functions
+extern void delay_init (uint_fast8_t);                              // init delay functions (parameter is ignored)
 
 #endif

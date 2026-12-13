@@ -38,9 +38,7 @@
  * ZX Spectrum border
  *------------------------------------------------------------------------------------------------------------------------
  */
-#if defined QT_CORE_LIB
-#  define ZX_SPECTRUM_BORDER_SIZE               32              // 32 pixel (not doubled!)
-#elif defined FRAMEBUFFER || defined X11
+#if defined FRAMEBUFFER || defined X11
 #  define ZX_SPECTRUM_BORDER_SIZE               32              // 32 pixel (not doubled!)
 #elif defined STM32F4XX
 #  if defined SSD1963
@@ -62,11 +60,6 @@
 #define PAPER_MASK              (0x38)
 #define INK_MASK                (0x07)
 
-#ifdef QT_CORE_LIB
-extern volatile uint16_t        video_ram_blocked_at;                       // address of video ram currently blocked
-extern volatile uint8_t         attr_ram_blocked;                           // flag: attribute ram currently blocked
-extern volatile uint8_t         video_ram_changed;                          // flag: video ram changed
-#else
 extern uint8_t                  video_ram_changed;                          // flag: video ram changed
 
 #ifdef STM32F4XX
@@ -86,13 +79,9 @@ extern uint_fast8_t             zxscr_display_cached;
 #  define ZXSCR_ZOOM            1
 #endif // TFT_WIDTH
 #endif // STM32F4XX
-#endif // else QT_CORE_LIB
 
 extern uint8_t                  zx_border_color;                            // current border color - 3 bits used
 
-#ifdef QT_CORE_LIB
-extern void                     zxscr_init_display (void);
-#endif
 
 extern void                     zxscr_update_display (void);
 
