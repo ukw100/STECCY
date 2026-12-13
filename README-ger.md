@@ -3,7 +3,7 @@
 
 ![STECCY 128K](https://raw.githubusercontent.com/ukw100/STECCY/main/images/steccy-128k.png "STECCY 128K")
 
-**[English version of this documentation](README.md)** - siehe auch den deutschen Artikel unter https://www.mikrocontroller.net/articles/STECCY.
+**[English version of this documentation](README.md)**
 
 ## Eigenschaften
 
